@@ -18,6 +18,7 @@ export const NATIVE_PLUGINS = [
 	"Database",
 	"Health",
 	"KeepAlive",
+	"Linux",
 	"Loopback",
 	"Notifications",
 	"Page",

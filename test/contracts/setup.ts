@@ -1,7 +1,7 @@
 import { createModels, fauxProvider } from "@earendil-works/pi-ai";
 import { sleep } from "pi-mobile-base/time";
 import { memoryCredentials } from "../../src/agent/credentials.ts";
-import { PhoneEnv } from "../../src/agent/files/phone-env.ts";
+import { builtinPhone } from "../../src/agent/files/phone.ts";
 import type { McpSession, Platform } from "../../src/agent/platform.ts";
 import { type Settings, SettingsStore } from "../../src/settings.ts";
 import { DEFAULT_CALENDAR_ACCESS } from "../../src/agent/calendar-access.ts";
@@ -127,7 +127,7 @@ export const platform: Platform = {
 	permissions: { state: async () => "granted", request: async () => true },
 	inFront: async () => true,
 	phone: {
-		folder: (folder, network) => new PhoneEnv(folder, network),
+		...builtinPhone,
 		removeFolder: async (folder) => {
 			folders.removed.push(folder);
 			await folders.removeGate?.promise;

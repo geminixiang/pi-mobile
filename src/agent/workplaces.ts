@@ -6,6 +6,7 @@ import type { Sandbox } from "./sandbox/sandbox.ts";
 import type { Settings } from "../settings.ts";
 import type { FolderNetwork } from "./files/folder-network.ts";
 import type { PhoneApp } from "./platform.ts";
+import type { Workspace } from "./sandbox/workspace.ts";
 
 const PHONE = "phone";
 
@@ -16,7 +17,7 @@ export interface Computer {
 }
 
 export type Workplace =
-	| { kind: "phone"; folder: string; env(): ExecutionEnv }
+	| { kind: "phone"; folder: string; env(): ExecutionEnv; workspace(): Workspace; describe(): string }
 	| { kind: "computer"; folder: string; computer: Computer; host: PairedHost; sandbox: Sandbox; root: string; env(): Promise<ExecutionEnv> }
 	| { kind: "missing"; key: string };
 
@@ -81,7 +82,9 @@ export class Workplaces {
 		const { folder, computer: choice } = placed;
 		const key = choice || (this.list().some((item) => item.key === this.#settings.computer) ? this.#settings.computer : PHONE);
 		const phone = this.#phone;
-		if (key === PHONE && phone) return { kind: "phone", folder, env: () => phone.folder(folder, this.network) };
+		if (key === PHONE && phone) {
+			return { kind: "phone", folder, env: () => phone.folder(folder, this.network), workspace: () => phone.workspace(folder, this.network), describe: () => phone.describe(folder) };
+		}
 		const entry = this.#entries().find((candidate) => candidate.computer.key === key);
 		if (!entry) return { kind: "missing", key };
 		const sandbox = this.#sandbox(entry);

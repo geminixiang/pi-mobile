@@ -6,11 +6,15 @@ import type { LoadedModels } from "./available-models.ts";
 import type { FolderNetwork } from "./files/folder-network.ts";
 import type { Native } from "../native.ts";
 import type { listenForRedirect } from "./oauth.ts";
+import type { Workspace } from "./sandbox/workspace.ts";
 
 export type McpSession = Pick<McpClient, "connect" | "listTools" | "callTool" | "onClose" | "close" | "serverInfo" | "instructions">;
 
 export interface PhoneApp {
 	folder(folder: string, network: FolderNetwork): ExecutionEnv;
+	workspace(folder: string, network: FolderNetwork): Workspace;
+	describe(folder: string): string;
+	folders(): Promise<string[]>;
 	removeFolder(folder: string): Promise<void>;
 }
 

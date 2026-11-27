@@ -4,10 +4,11 @@ import { CapacitorHttp } from "@capacitor/core";
 import { McpClient, type McpFetch } from "@earendil-works/pi-mcp";
 import { loadModels } from "../agent/available-models.ts";
 import { refuseCleartextSecret } from "../net/cleartext.ts";
-import { PhoneEnv, removePhoneFolder } from "../agent/files/phone-env.ts";
+import { builtinPhone } from "../agent/files/phone.ts";
+import { linuxDaemon, linuxPhone } from "../agent/sandbox/linux.ts";
 import { headerRecord, NULL_BODY_STATUS } from "../net/http.ts";
 import { listenForRedirect } from "../agent/oauth.ts";
-import type { Platform } from "../agent/platform.ts";
+import type { PhoneApp, Platform } from "../agent/platform.ts";
 import { Browser } from "../browser/plugin.ts";
 import { phonePermissions } from "../interaction/phone-permissions.ts";
 import { inForeground } from "../keepAlive.ts";
@@ -89,11 +90,13 @@ export const capacitorUi: UiPlatform = {
 	pasted: async () => (native.has("System") ? (await System.clipboardText()).text : navigator.clipboard.readText()),
 };
 
+export const phoneFolders: PhoneApp | undefined = native.has("Linux") ? linuxPhone(linuxDaemon) : native.has("BotFiles") ? builtinPhone : undefined;
+
 export function capacitorPlatform(modelIds: Promise<Record<string, string[]>>, settings: SettingsStore): Platform {
 	return {
 		inApp,
 		native,
-		phone: native.has("BotFiles") ? { folder: (folder, network) => new PhoneEnv(folder, network), removeFolder: removePhoneFolder } : undefined,
+		phone: phoneFolders,
 		browser: native.implements(Browser.forget) ? { forget: (bot) => Browser.forget({ bot }) } : undefined,
 		reports: native.implements(Triggers.seen) ? { forget: (conversation) => Triggers.seen({ conversation }) } : undefined,
 		apps: native.implements(Apps.installed) ? { installed: async () => (await Apps.installed()).apps } : undefined,

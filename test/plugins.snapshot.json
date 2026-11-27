@@ -2280,6 +2280,100 @@
 		]
 	},
 	{
+		"name": "Linux",
+		"methods": {
+			"open": {
+				"args": {
+					"properties": {
+						"token": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"token"
+					],
+					"type": "object"
+				},
+				"result": {
+					"properties": {
+						"session": {
+							"type": "integer"
+						}
+					},
+					"required": [
+						"session"
+					],
+					"type": "object"
+				}
+			},
+			"write": {
+				"args": {
+					"properties": {
+						"data": {
+							"type": "string"
+						},
+						"session": {
+							"type": "integer"
+						}
+					},
+					"required": [
+						"session",
+						"data"
+					],
+					"type": "object"
+				},
+				"result": null
+			},
+			"close": {
+				"args": {
+					"properties": {
+						"session": {
+							"type": "integer"
+						}
+					},
+					"required": [
+						"session"
+					],
+					"type": "object"
+				},
+				"result": null
+			}
+		},
+		"events": {
+			"data": {
+				"properties": {
+					"data": {
+						"type": "string"
+					},
+					"session": {
+						"type": "integer"
+					}
+				},
+				"required": [
+					"session",
+					"data"
+				],
+				"type": "object"
+			},
+			"closed": {
+				"properties": {
+					"reason": {
+						"type": "string"
+					},
+					"session": {
+						"type": "integer"
+					}
+				},
+				"required": [
+					"session",
+					"reason"
+				],
+				"type": "object"
+			}
+		},
+		"ios": []
+	},
+	{
 		"name": "Loopback",
 		"methods": {
 			"start": {

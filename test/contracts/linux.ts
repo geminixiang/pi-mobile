@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import { withAbortSignal } from "@earendil-works/chord/context";
+import { MemoryStorage } from "@earendil-works/pi-durable";
+import { localDaemon } from "@earendil-works/pi-env";
+import { linuxPhone } from "../../src/agent/sandbox/linux.ts";
+import type { OpenDaemon } from "../../src/agent/sandbox/phone-connection.ts";
+import { AgentRuntime } from "../../src/runtime/runtime.ts";
+import { budgetOf } from "../../src/section.ts";
+import { context, toolResults, turn } from "./fixtures.ts";
+import { type Check, platform, settings, settle } from "./setup.ts";
+
+function daemons() {
+	const counts = { opened: 0, exited: 0 };
+	const open: OpenDaemon = async (token, handlers) => {
+		const child = spawn(localDaemon(), ["serve", "--token", token], { stdio: ["pipe", "pipe", "ignore"] });
+		counts.opened += 1;
+		child.stdout.on("data", (data: Buffer) => handlers.onData(new Uint8Array(data)));
+		child.on("exit", () => {
+			counts.exited += 1;
+			handlers.onClose("the daemon exited");
+		});
+		return { send: (data) => void child.stdin.write(data), close: () => void child.stdin.end() };
+	};
+	return { open, counts };
+}
+
+async function allExited(counts: { opened: number; exited: number }): Promise<void> {
+	for (let waited = 0; counts.exited < counts.opened && waited < 3000; waited += 20) await settle();
+	assert.equal(counts.exited, counts.opened, "a daemon was still running after the work ended");
+}
+
+async function inWorkspace(run: (workspace: string) => Promise<void>): Promise<void> {
+	const workspace = mkdtempSync(join(tmpdir(), "pi-linux-"));
+	try {
+		await run(workspace);
+	} finally {
+		rmSync(workspace, { recursive: true, force: true });
+	}
+}
+
+const ok = <T>(result: { ok: true; value: T } | { ok: false; error: Error }): T => {
+	if (!result.ok) throw result.error;
+	return result.value;
+};
+
+export const checks: Check[] = [
+	[
+		"on a Linux phone a bot's bash, its prompt and its file view all use its folder in the Linux workspace",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const phone = linuxPhone(open, workspace);
+				const storage = new MemoryStorage();
+				const runtime = await AgentRuntime.open(storage, settings, { ...platform, phone }, { onReport: () => undefined });
+				try {
+					const [bot] = await runtime.bots();
+					assert(bot);
+					const folder = join(workspace, bot.folder);
+					await turn(runtime, bot.id, [fauxAssistantMessage([fauxToolCall("bash", { command: "pwd && echo hi > made.txt" })], { stopReason: "toolUse" }), fauxAssistantMessage("done")]);
+					const bash = (await toolResults(storage, bot.id)).find((result) => result.name === "bash");
+					assert.equal(bash?.isError, false);
+					assert.equal(readFileSync(join(folder, "made.txt"), "utf8"), "hi\n");
+					const prompt = phone.describe(bot.folder);
+					assert(prompt.includes(`Your folder is ${folder}`));
+					assert(prompt.length <= (budgetOf("files") ?? 0), "the Linux text does not fit the files section");
+					const view = await runtime.workspace(bot.id);
+					assert(view?.git);
+					assert.deepEqual((await view.list(folder)).map((entry) => entry.name), ["made.txt"]);
+					assert.equal(runtime.phoneFolder(bot.id)?.id, "linux");
+					await allExited(counts);
+				} finally {
+					await runtime.close();
+				}
+			}),
+	],
+	[
+		"each operation opens its own daemon session, closed as soon as the operation ends",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const env = linuxPhone(open, workspace).folder("bot", {});
+				ok(await env.writeFile("note.txt", "one", context));
+				await allExited(counts);
+				assert.equal(ok(await env.readTextFile("note.txt", context)), "one");
+				await allExited(counts);
+				assert.equal(counts.opened, 2);
+			}),
+	],
+	[
+		"operations at the same time share one session",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const env = linuxPhone(open, workspace).folder("bot", {});
+				const results = await Promise.all(["a", "b", "c"].map((text) => env.exec(`sleep 0.2; echo ${text}`, undefined, context)));
+				assert(results.every((result) => result.ok && result.value.exitCode === 0));
+				assert.equal(counts.opened, 1);
+				await allExited(counts);
+			}),
+	],
+	[
+		"an open reader keeps its session until it is closed",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const env = linuxPhone(open, workspace).folder("bot", {});
+				ok(await env.writeFile("big.bin", new Uint8Array(4096).fill(7), context));
+				await allExited(counts);
+				const reader = ok(await env.openBinaryReader("big.bin", undefined, context));
+				ok(await env.fileInfo("big.bin", context));
+				await settle(100);
+				assert.equal(counts.opened - counts.exited, 1, "the reader's session closed under it");
+				assert.equal(ok(await reader.read(0, 16, context)).length, 16);
+				await reader.close(context);
+				await allExited(counts);
+			}),
+	],
+	[
+		"output spilled to a file can still be read after its session is gone",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const env = linuxPhone(open, workspace).folder("bot", {});
+				const result = ok(await env.exec("seq 1 2000", { spill: { afterBytes: 100, afterLines: 10 } }, context));
+				const kept = result.spillPath;
+				assert(kept !== undefined && kept.startsWith("/var/tmp/pi-output/"), `spilled to ${kept}`);
+				await allExited(counts);
+				try {
+					assert((await env.readTextFile(kept, context)).ok);
+				} finally {
+					rmSync(kept, { force: true });
+				}
+			}),
+	],
+	[
+		"an aborted command stops and its session closes",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const env = linuxPhone(open, workspace).folder("bot", {});
+				const result = await env.exec("sleep 30", undefined, withAbortSignal(AbortSignal.timeout(300), context));
+				assert.equal(result.ok ? "finished" : result.error.code, "aborted");
+				await allExited(counts);
+			}),
+	],
+	[
+		"a bot's folder is listed and removed through Linux",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const phone = linuxPhone(open, workspace);
+				ok(await phone.folder("kept", {}).writeFile("a.txt", "a", context));
+				ok(await phone.folder("gone", {}).writeFile("b.txt", "b", context));
+				assert.deepEqual((await phone.folders()).sort(), ["gone", "kept"]);
+				await phone.removeFolder("gone");
+				assert.equal(existsSync(join(workspace, "gone")), false);
+				assert.deepEqual(await phone.folders(), ["kept"]);
+				await allExited(counts);
+			}),
+	],
+	[
+		"when Linux cannot open, the operation fails with its reason instead of running elsewhere",
+		() =>
+			inWorkspace(async (workspace) => {
+				const env = linuxPhone(async () => {
+					throw new Error("pi-linux is not built into this app yet");
+				}, workspace).folder("bot", {});
+				await assert.rejects(env.exec("true", undefined, context), /pi-linux is not built into this app yet/);
+			}),
+	],
+];

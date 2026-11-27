@@ -1,13 +1,12 @@
 import { attachmentOwners, deleteAttachments } from "../attachments/attachments.ts";
-import { phoneFolderOwners, removePhoneFolder } from "../agent/files/phone-env.ts";
 import { log } from "pi-mobile-base/log";
-import { native } from "../native.ts";
+import { phoneFolders } from "./capacitor.ts";
 import { clearDraft, draftOwners } from "./chat/drafts.ts";
 import { orLogged } from "pi-mobile-base/promise";
 
 export async function sweepBotData(current: () => Promise<readonly { id: string; folder: string }[]>): Promise<void> {
 	const [folders, attachments, drafts] = await Promise.all([
-		native.has("BotFiles") ? orLogged(phoneFolderOwners(), "bot_data.folders_unreadable", []) : [],
+		phoneFolders ? orLogged(phoneFolders.folders(), "bot_data.folders_unreadable", []) : [],
 		orLogged(attachmentOwners(), "bot_data.attachments_unreadable", []),
 		orLogged(draftOwners(), "bot_data.drafts_unreadable", []),
 	]);
@@ -17,7 +16,7 @@ export async function sweepBotData(current: () => Promise<readonly { id: string;
 	const keepIds = new Set(bots.map((bot) => bot.id));
 	const gone: string[] = [];
 	for (const folder of folders.filter((name) => !keepFolders.has(name))) {
-		if (await orLogged(removePhoneFolder(folder).then(() => true), "bot_data.folder_failed", false, { folder })) gone.push(folder);
+		if (phoneFolders && (await orLogged(phoneFolders.removeFolder(folder).then(() => true), "bot_data.folder_failed", false, { folder }))) gone.push(folder);
 	}
 	for (const id of [...ids].filter((id) => !keepIds.has(id))) {
 		await orLogged(deleteAttachments({ conversationId: id }), "bot_data.attachments_failed", undefined, { id });
