@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { withAbortSignal } from "@earendil-works/chord/context";
 import { MemoryStorage } from "@earendil-works/pi-durable";
+import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { localDaemon } from "@earendil-works/pi-env";
+import type { PhoneApp } from "../../src/agent/platform.ts";
+import { Workspace } from "../../src/agent/sandbox/workspace.ts";
 import { linuxPhone } from "../../src/agent/sandbox/linux.ts";
 import type { OpenDaemon } from "../../src/agent/sandbox/phone-connection.ts";
 import { AgentRuntime } from "../../src/runtime/runtime.ts";
@@ -43,6 +46,26 @@ async function inWorkspace(run: (workspace: string) => Promise<void>): Promise<v
 	}
 }
 
+function folderPhone(directory: string): PhoneApp {
+	const folder = (name: string) => new NodeExecutionEnv({ cwd: join(directory, name) });
+	return {
+		folder,
+		workspace: (name) => new Workspace(folder(name), join(directory, name), { git: false }),
+		describe: () => "",
+		folders: async () => readdirSync(directory),
+		removeFolder: async (name) => rmSync(join(directory, name), { recursive: true, force: true }),
+	};
+}
+
+function oldFolder(directory: string): Uint8Array {
+	const big = Uint8Array.from({ length: 18 * 1024 * 1024 }, (_, i) => (i * 7) % 256);
+	mkdirSync(join(directory, "bot", "sub", "deep"), { recursive: true });
+	writeFileSync(join(directory, "bot", "notes.md"), "hello");
+	writeFileSync(join(directory, "bot", "名字.txt"), "名字");
+	writeFileSync(join(directory, "bot", "sub", "deep", "data.bin"), big);
+	return big;
+}
+
 const ok = <T>(result: { ok: true; value: T } | { ok: false; error: Error }): T => {
 	if (!result.ok) throw result.error;
 	return result.value;
@@ -54,7 +77,7 @@ export const checks: Check[] = [
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const phone = linuxPhone(open, workspace);
+				const phone = linuxPhone(open, { workspace });
 				const storage = new MemoryStorage();
 				const runtime = await AgentRuntime.open(storage, settings, { ...platform, phone }, { onReport: () => undefined });
 				try {
@@ -67,7 +90,7 @@ export const checks: Check[] = [
 					assert.equal(readFileSync(join(folder, "made.txt"), "utf8"), "hi\n");
 					const prompt = phone.describe(bot.folder);
 					assert(prompt.includes(`Your folder is ${folder}`));
-					assert(prompt.length <= (budgetOf("files") ?? 0), "the Linux text does not fit the files section");
+					assert(linuxPhone(open).describe(bot.folder).length <= (budgetOf("files") ?? 0), "the Linux text does not fit the files section");
 					const view = await runtime.workspace(bot.id);
 					assert(view?.git);
 					assert.deepEqual((await view.list(folder)).map((entry) => entry.name), ["made.txt"]);
@@ -83,7 +106,7 @@ export const checks: Check[] = [
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const env = linuxPhone(open, workspace).folder("bot", {});
+				const env = linuxPhone(open, { workspace }).folder("bot", {});
 				ok(await env.writeFile("note.txt", "one", context));
 				await allExited(counts);
 				assert.equal(ok(await env.readTextFile("note.txt", context)), "one");
@@ -96,7 +119,7 @@ export const checks: Check[] = [
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const env = linuxPhone(open, workspace).folder("bot", {});
+				const env = linuxPhone(open, { workspace }).folder("bot", {});
 				const results = await Promise.all(["a", "b", "c"].map((text) => env.exec(`sleep 0.2; echo ${text}`, undefined, context)));
 				assert(results.every((result) => result.ok && result.value.exitCode === 0));
 				assert.equal(counts.opened, 1);
@@ -108,7 +131,7 @@ export const checks: Check[] = [
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const env = linuxPhone(open, workspace).folder("bot", {});
+				const env = linuxPhone(open, { workspace }).folder("bot", {});
 				ok(await env.writeFile("big.bin", new Uint8Array(4096).fill(7), context));
 				await allExited(counts);
 				const reader = ok(await env.openBinaryReader("big.bin", undefined, context));
@@ -125,7 +148,7 @@ export const checks: Check[] = [
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const env = linuxPhone(open, workspace).folder("bot", {});
+				const env = linuxPhone(open, { workspace }).folder("bot", {});
 				const result = ok(await env.exec("seq 1 2000", { spill: { afterBytes: 100, afterLines: 10 } }, context));
 				const kept = result.spillPath;
 				assert(kept !== undefined && kept.startsWith("/var/tmp/pi-output/"), `spilled to ${kept}`);
@@ -142,7 +165,7 @@ export const checks: Check[] = [
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const env = linuxPhone(open, workspace).folder("bot", {});
+				const env = linuxPhone(open, { workspace }).folder("bot", {});
 				const result = await env.exec("sleep 30", undefined, withAbortSignal(AbortSignal.timeout(300), context));
 				assert.equal(result.ok ? "finished" : result.error.code, "aborted");
 				await allExited(counts);
@@ -153,7 +176,7 @@ export const checks: Check[] = [
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const phone = linuxPhone(open, workspace);
+				const phone = linuxPhone(open, { workspace });
 				ok(await phone.folder("kept", {}).writeFile("a.txt", "a", context));
 				ok(await phone.folder("gone", {}).writeFile("b.txt", "b", context));
 				assert.deepEqual((await phone.folders()).sort(), ["gone", "kept"]);
@@ -169,8 +192,62 @@ export const checks: Check[] = [
 			inWorkspace(async (workspace) => {
 				const env = linuxPhone(async () => {
 					throw new Error("pi-linux is not built into this app yet");
-				}, workspace).folder("bot", {});
+				}, { workspace }).folder("bot", {});
 				await assert.rejects(env.exec("true", undefined, context), /pi-linux is not built into this app yet/);
+			}),
+	],
+	[
+		"a bot's existing phone folder is copied into Linux once and verified, the phone copy stays, and later Linux edits are never copied over",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const [old, state, linux] = ["old", "state", "linux"].map((name) => join(workspace, name));
+				assert(old && state && linux);
+				const big = oldFolder(old);
+				const phone = () => linuxPhone(open, { workspace: linux, state, previous: folderPhone(old) });
+				const env = phone().folder("bot", {});
+				assert.equal(ok(await env.readTextFile("notes.md", context)), "hello");
+				assert.deepEqual(new Uint8Array(readFileSync(join(linux, "bot", "sub", "deep", "data.bin"))), big);
+				assert.equal(readFileSync(join(linux, "bot", "名字.txt"), "utf8"), "名字");
+				assert.equal(readFileSync(join(old, "bot", "notes.md"), "utf8"), "hello");
+				assert(existsSync(join(state, "imported", "bot")));
+				ok(await env.writeFile("notes.md", "edited", context));
+				assert.equal(ok(await phone().folder("bot", {}).readTextFile("notes.md", context)), "edited");
+				await allExited(counts);
+			}),
+	],
+	[
+		"an import cut short starts over from the phone folder",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const [old, state, linux] = ["old", "state", "linux"].map((name) => join(workspace, name));
+				assert(old && state && linux);
+				oldFolder(old);
+				mkdirSync(join(state, "staging", "bot"), { recursive: true });
+				writeFileSync(join(state, "staging", "bot", "half.txt"), "left by a killed import");
+				const env = linuxPhone(open, { workspace: linux, state, previous: folderPhone(old) }).folder("bot", {});
+				assert.equal(ok(await env.readTextFile("notes.md", context)), "hello");
+				assert.equal(existsSync(join(linux, "bot", "half.txt")), false);
+				assert.equal(existsSync(join(state, "staging", "bot")), false);
+				await allExited(counts);
+			}),
+	],
+	[
+		"removing an imported bot's folder removes its Linux folder, its import mark and the phone folder; folders left only on the phone are listed",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const [old, state, linux] = ["old", "state", "linux"].map((name) => join(workspace, name));
+				assert(old && state && linux);
+				oldFolder(old);
+				mkdirSync(join(old, "left"));
+				const phone = linuxPhone(open, { workspace: linux, state, previous: folderPhone(old) });
+				ok(await phone.folder("bot", {}).fileInfo("notes.md", context));
+				assert.deepEqual((await phone.folders()).sort(), ["bot", "left"]);
+				await phone.removeFolder("bot");
+				assert.deepEqual([existsSync(join(linux, "bot")), existsSync(join(state, "imported", "bot")), existsSync(join(old, "bot"))], [false, false, false]);
+				await allExited(counts);
 			}),
 	],
 ];

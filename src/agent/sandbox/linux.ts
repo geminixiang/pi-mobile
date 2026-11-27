@@ -28,19 +28,21 @@ import { Linux } from "../../plugins/linux.ts";
 import { shellQuote } from "../../shell.ts";
 import { SHOWN_AS_FILE } from "../files/extension.ts";
 import type { PhoneApp } from "../platform.ts";
+import { importedMarker, importFolder } from "./linux-import.ts";
 import { type OpenDaemon, PhoneConnection } from "./phone-connection.ts";
 import { WORKSPACE, Workspace } from "./workspace.ts";
 
 const ENV_ID = "linux";
 const KEPT_OUTPUT = "/var/tmp/pi-output";
+const STATE = "/var/lib/pi-mobile";
 
 const describe = (root: string) =>
 	[
-		`read, write, edit, and bash run in Alpine Linux (aarch64) on this phone, as root, with internet. Your folder is ${root}: bash starts there and relative paths resolve there. It is private and kept across conversations: put there what the user will want as a file, or what is too long for the conversation; short facts go in memory. A file the user names is probably already there: ls before saying it is missing.`,
-		"Only BusyBox and apk come installed: `apk add` what you need first (git, go, python3, nodejs…); packages stay installed.",
-		"Each bash call starts clean: when it ends, whatever it left running is stopped and /tmp may be emptied, so keep files in your folder and start no servers or background jobs.",
-		"Commands run several times slower than on a computer (a cold go build or go test takes minutes): give a long command no timeout and wait for it.",
-		"There is no GitHub sign-in here: clone public repositories over https; pushing, gh, and private repositories do not work.",
+		`read, write, edit, and bash run in Alpine Linux (aarch64) on this phone, as root, with internet. Your folder is ${root}: bash starts there and relative paths resolve there; it is private and kept across conversations. Put there what the user will want as a file or what is too long for the conversation; short facts go in memory. A file the user names is probably there already: ls before saying it is missing. Your folder used to be /, so /notes.md in earlier messages is notes.md in your folder now.`,
+		"Only BusyBox and apk come installed: `apk add` what you need first (git, go, python3, nodejs…); it stays installed.",
+		"Each bash call starts clean: what it left running is stopped and /tmp may be emptied, so keep files in your folder and start no servers or background jobs.",
+		"Commands run several times slower than on a computer (a cold go build or go test takes minutes): give a long command no timeout and wait.",
+		"No GitHub sign-in: clone public repositories over https; push, gh, and private repositories do not work.",
 		SHOWN_AS_FILE,
 	].join(" ");
 
@@ -279,26 +281,33 @@ async function kept(env: RemoteExecutionEnv, result: Result<ShellExecResult, Exe
 	return result;
 }
 
-export function linuxPhone(open: OpenDaemon, workspace = WORKSPACE): PhoneApp {
+export function linuxPhone(open: OpenDaemon, { workspace = WORKSPACE, state = STATE, previous }: { workspace?: string; state?: string; previous?: PhoneApp } = {}): PhoneApp {
 	const sessions = new Sessions(open);
 	const made = new Map<string, Promise<void>>();
 	const root = (folder: string) => `${workspace}/${folder}`;
-	const ready = (folder: string) => () =>
-		sharedUntilFailure(made, folder, () => sessions.run("/", async (env) => getOrThrow(await env.createDir(root(folder), { recursive: true }, BACKGROUND_CONTEXT))));
+	const prepare = async (env: RemoteExecutionEnv, folder: string) => {
+		if (previous) await importFolder(previous.folder(folder, {}), env, { state, folder, root: root(folder) });
+		getOrThrow(await env.createDir(root(folder), { recursive: true }, BACKGROUND_CONTEXT));
+	};
+	const ready = (folder: string) => () => sharedUntilFailure(made, folder, () => sessions.run("/", (env) => prepare(env, folder)));
 	const folderEnv = (folder: string) => new LinuxEnv(sessions, root(folder), ready(folder));
+	const here = () =>
+		sessions.run("/", async (env) => {
+			const listed = await env.listDir(workspace, BACKGROUND_CONTEXT);
+			if (!listed.ok && listed.error.code === "not_found") return [];
+			return getOrThrow(listed).flatMap((entry) => (entry.kind === "directory" ? [entry.name] : []));
+		});
 	return {
 		folder: folderEnv,
 		workspace: (folder) => new Workspace(folderEnv(folder), root(folder), { git: true }),
 		describe: (folder) => describe(root(folder)),
-		folders: () =>
-			sessions.run("/", async (env) => {
-				const listed = await env.listDir(workspace, BACKGROUND_CONTEXT);
-				if (!listed.ok && listed.error.code === "not_found") return [];
-				return getOrThrow(listed).flatMap((entry) => (entry.kind === "directory" ? [entry.name] : []));
-			}),
-		removeFolder: (folder) => {
+		folders: async () => [...new Set([...(await here()), ...((await previous?.folders()) ?? [])])],
+		removeFolder: async (folder) => {
 			made.delete(folder);
-			return sessions.run("/", async (env) => getOrThrow(await env.remove(root(folder), { recursive: true, force: true }, BACKGROUND_CONTEXT)));
+			await sessions.run("/", async (env) => {
+				for (const path of [root(folder), importedMarker(state, folder)]) getOrThrow(await env.remove(path, { recursive: true, force: true }, BACKGROUND_CONTEXT));
+			});
+			await previous?.removeFolder(folder);
 		},
 	};
 }

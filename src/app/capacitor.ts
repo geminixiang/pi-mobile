@@ -90,7 +90,7 @@ export const capacitorUi: UiPlatform = {
 	pasted: async () => (native.has("System") ? (await System.clipboardText()).text : navigator.clipboard.readText()),
 };
 
-export const phoneFolders: PhoneApp | undefined = native.has("Linux") ? linuxPhone(linuxDaemon) : native.has("BotFiles") ? builtinPhone : undefined;
+export const phoneFolders: PhoneApp | undefined = native.has("Linux") ? linuxPhone(linuxDaemon, native.has("BotFiles") ? { previous: builtinPhone } : {}) : native.has("BotFiles") ? builtinPhone : undefined;
 
 export function capacitorPlatform(modelIds: Promise<Record<string, string[]>>, settings: SettingsStore): Platform {
 	return {
