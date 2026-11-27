@@ -43,3 +43,22 @@ android {
         sourceSets.main.assets.srcDirs += new File(linux.dir, "assets")
     }
 }
+
+def side = findProperty("piSide")
+if (side) {
+    def label = findProperty("piSideLabel") ?: "pi ${side}"
+    def names = new File(buildDir, "generated/pi-side/res/values")
+    names.mkdirs()
+    new File(names, "side.xml").text = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">${label}</string>
+    <string name="title_activity_main">${label}</string>
+    <string name="package_name">dev.geminixiang.pimobile.${side}</string>
+</resources>
+"""
+    android {
+        defaultConfig.applicationIdSuffix ".${side}"
+        sourceSets.release.res.srcDirs += names.parentFile
+    }
+    logger.lifecycle("side-by-side build: dev.geminixiang.pimobile.${side}, labelled ${label}")
+}
