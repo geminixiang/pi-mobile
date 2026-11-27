@@ -1,0 +1,45 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+def linuxDir = System.getenv("PI_LINUX_DIR")
+def linux = null
+
+if (linuxDir) {
+    def dir = file(linuxDir)
+    def fail = { String problem -> throw new GradleException("PI_LINUX_DIR=${linuxDir}: ${problem}. Point it at a pi-linux embed artifact, or unset it to build without Linux.") }
+    def manifestFile = new File(dir, "pi-linux-embed.json")
+    if (!manifestFile.isFile()) fail("no pi-linux-embed.json")
+    def manifest = new JsonSlurper().parse(manifestFile)
+    [format: 1, abi: "arm64-v8a", jniClass: "dev.geminixiang.pimobile.linux.Native", library: "pilinux_embed", assetDir: "pi-linux"].each { key, wanted ->
+        if (manifest[key] != wanted) fail("pi-linux-embed.json has ${key} ${manifest[key]}, this app needs ${wanted}")
+    }
+    def required = ["jniLibs/arm64-v8a/libpilinux.so", "jniLibs/arm64-v8a/libpilinux_embed.so", "assets/pi-linux/rootfs.tgz", "assets/pi-linux/busybox", "assets/pi-linux/ld-musl-aarch64.so.1"]
+    required.findAll { !manifest.files.containsKey(it) }.each { fail("pi-linux-embed.json does not list ${it}") }
+    def present = ["jniLibs", "assets"].collectMany { top ->
+        def root = new File(dir, top)
+        root.isDirectory() ? fileTree(root).files.collect { "${top}/${root.toPath().relativize(it.toPath()).toString().replace(File.separator, "/")}".toString() } : []
+    }
+    present.findAll { !manifest.files.containsKey(it) }.each { fail("${it} is not listed in pi-linux-embed.json") }
+    manifest.files.each { path, entry ->
+        def found = new File(dir, path)
+        if (!found.isFile()) fail("${path} is missing")
+        def sha = MessageDigest.getInstance("SHA-256").digest(found.bytes).encodeHex().toString()
+        if (found.length() != entry.bytes || sha != entry.sha256) fail("${path} does not match its size and SHA-256 in pi-linux-embed.json")
+    }
+    linux = [dir: dir, revision: "${manifest.revision}${manifest.dirty ? "-dirty" : ""}"]
+    logger.lifecycle("pi-linux ${linux.revision} from ${linuxDir}")
+}
+
+android {
+    buildFeatures {
+        buildConfig = true
+    }
+    defaultConfig {
+        buildConfigField "boolean", "LINUX", linux ? "true" : "false"
+        buildConfigField "String", "PI_LINUX_REVISION", "\"${linux?.revision ?: ""}\""
+    }
+    if (linux) {
+        sourceSets.main.jniLibs.srcDirs += new File(linux.dir, "jniLibs")
+        sourceSets.main.assets.srcDirs += new File(linux.dir, "assets")
+    }
+}

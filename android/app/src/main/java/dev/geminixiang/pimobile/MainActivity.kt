@@ -37,7 +37,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(BrowserPlugin::class.java)
         registerPlugin(PhoneScreenPlugin::class.java)
         registerPlugin(PhoneStatePlugin::class.java)
-        registerPlugin(LinuxPlugin::class.java)
+        if (BuildConfig.LINUX) registerPlugin(LinuxPlugin::class.java)
         Edition.plugins.forEach(::registerPlugin)
         super.onCreate(savedInstanceState)
         bridge.addWebViewListener(

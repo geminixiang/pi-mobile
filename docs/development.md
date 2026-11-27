@@ -16,6 +16,12 @@ npm ci --ignore-scripts
 
 `build-android.sh` 建的開發版會開啟 WebView 遠端除錯，可以用 `test/device/ui.sh` 在手機上操作測試。有發布金鑰（`~/.config/pi-mobile/release.env`）時，它用發布金鑰簽章、版本號跟 `package.json` 一樣（名稱加 `-dev`），所以開發版和正式版可以互相覆蓋安裝，不刪手機上的資料；沒有金鑰時用本機的 debug keystore，這樣的開發版和正式版不能互相覆蓋，換的時候要先移除，資料會一起清掉。
 
+**手機上的 Linux（原型，分支 `linux-env`）**：`PI_LINUX_DIR` 指向 pi-linux 的 embed 成品（`pi-linux-embed.json` 加 `jniLibs/`、`assets/`）時，建出來的 app 帶 pi-linux，Android 手機上的 Bot 用它跑檔案工具和 bash（`android/app/pi-linux.gradle`、`LinuxPlugin.kt`、`linux/LinuxService.kt` 在 `:linux` 程序）。建置時核對成品的格式、ABI、JNI 類別名稱和每個檔案的大小與 SHA-256，少檔、多檔、對不上都會停下來；沒設 `PI_LINUX_DIR` 時 app 跟以前一樣（不註冊 `Linux` 外掛，手機 Bot 用 just-bash）。
+
+```sh
+PI_LINUX_DIR=~/github/pi-linux/build/embed-wt/build/embed-artifact ./scripts/build-android.sh
+```
+
 發布用的版本：
 
 ```sh

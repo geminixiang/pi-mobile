@@ -102,6 +102,11 @@
         <receiver android:name=".DndReceiver" android:exported="false" />
 
         <service
+            android:name=".linux.LinuxService"
+            android:exported="false"
+            android:process=":linux" />
+
+        <service
             android:name=".AgentService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
