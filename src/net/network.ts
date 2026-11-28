@@ -21,6 +21,9 @@ const CONNECTION_LOST = "connection lost";
 const BROWSER_LOST_CONNECTION = ["Load failed", "Failed to fetch", "The network connection was lost."];
 // why: the words pi-ai's providers and the browser engines give a request that never reached the server (OpenAI and Anthropic SDKs: "Connection error.", Node: "fetch failed")
 const NEVER_REACHED = [...BROWSER_LOST_CONNECTION, "Connection error.", "fetch failed"];
+const BLOCKED = ["refusal", "incomplete.content_filter"];
+const REFUSED_WITHOUT_REASON = "The model refused to complete the request";
+const BLOCKED_NOTE = "模型的供應商擋下了這次請求";
 
 export function isConnectionLost(error: string | undefined): boolean {
 	return error?.startsWith(CONNECTION_LOST) ?? false;
@@ -162,7 +165,13 @@ function asLost(event: AssistantMessageEvent, why: string): AssistantMessageEven
 function inPlainWords(event: AssistantMessageEvent): AssistantMessageEvent {
 	if (event.type !== "error" || event.reason !== "error") return event;
 	const words = event.error.errorMessage ?? "";
+	if (BLOCKED.includes(event.error.rawStopReason ?? "")) return { ...event, error: { ...event.error, errorMessage: blocked(words) } };
 	return BROWSER_LOST_CONNECTION.includes(words) ? asLost(event, `${CONNECTION_LOST}: ${words}`) : event;
+}
+
+function blocked(words: string): string {
+	const explained = words && !words.startsWith("Response incomplete") && words !== REFUSED_WITHOUT_REASON;
+	return explained ? `${BLOCKED_NOTE}：${words}` : `${BLOCKED_NOTE}。`;
 }
 
 export function waitingForNetwork(provider: Provider, links: Links, idleMs = IDLE_MS): Provider {

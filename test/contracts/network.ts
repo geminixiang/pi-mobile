@@ -276,4 +276,26 @@ export const checks: Check[] = [
 			assert(Math.max(...waits) <= SLOWEST_RETRY_MS, `the longest wait is ${Math.max(...waits) / 1000} s`);
 		},
 	],
+	[
+		"a request the model's provider refuses reads as blocked by the provider, keeping the provider's reason when it gives one, and is not retried as a network failure",
+		async () => {
+			const network = switchable(true);
+			const refused = (rawStopReason: string, errorMessage: string): Answer => (events, message) => {
+				queueMicrotask(() => {
+					events.push({ type: "error", reason: "error", error: { ...message("error"), rawStopReason, errorMessage } });
+					events.end();
+				});
+			};
+			const reason = "This request was blocked as it seems to violate Anthropic's Terms of Service.";
+			const anthropic = answering([refused("refusal", reason)]);
+			const codex = answering([refused("incomplete.content_filter", "Response incomplete: content_filter")]);
+			const plain = await ask(waitingForNetwork(anthropic.provider, links(network)), anthropic.model);
+			const viaSocket = await ask(waitingForNetwork(codex.provider, links(network)), codex.model);
+			assert.equal(plain.errorMessage, `模型的供應商擋下了這次請求：${reason}`);
+			assert.equal(viaSocket.errorMessage, "模型的供應商擋下了這次請求。");
+			assert.equal(isRetryableAssistantError(plain), false);
+			assert.equal(isRetryableAssistantError(viaSocket), false);
+			assert.deepEqual([anthropic.calls.length, codex.calls.length], [1, 1]);
+		},
+	],
 ];
