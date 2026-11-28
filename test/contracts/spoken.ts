@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fauxAssistantMessage, type TranscriptContext } from "@earendil-works/pi-ai";
-import { spokenText } from "../../src/agent/spoken.ts";
+import { spokenBlocks, spokenText } from "../../src/agent/spoken.ts";
 import { openRuntime, turn } from "./fixtures.ts";
 import type { Check } from "./setup.ts";
 
@@ -44,6 +44,8 @@ export const checks: Check[] = [
 			assert.equal(spokenText("<function_calls>\n<invoke>"), "");
 			assert.equal(spokenText("用 `<thinking>` 標籤包起來的文字"), "用 `<thinking>` 標籤包起來的文字");
 			assert.equal(spokenText("普通的回答"), "普通的回答");
+			const call = { type: "toolCall", id: "c1", name: "bash", arguments: {} };
+			assert.deepEqual(spokenBlocks([{ type: "text", text: "<thinking>只想不說</thinking>" }, call, { type: "text", text: LEAKED }]), [call, { type: "text", text: "跑完了，輸出是 done-after-silence" }]);
 		},
 	],
 ];

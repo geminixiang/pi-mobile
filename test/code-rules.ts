@@ -516,7 +516,7 @@ const LONG_FILES: Record<string, number> = {
 	"src/app/App.tsx": 514,
 	"src/app/chat/Chat.tsx": 419,
 	"src/app/bots/Links.tsx": 435,
-	"src/app/chat/Message.tsx": 517,
+	"src/app/chat/Message.tsx": 515,
 	"src/app/settings/Settings.tsx": 417,
 	"src/triggers/runs.ts": 529,
 };

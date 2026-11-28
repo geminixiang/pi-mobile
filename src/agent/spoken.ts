@@ -1,4 +1,4 @@
-import type { AssistantMessage, Context, Message, Models } from "@earendil-works/pi-ai";
+import type { Context, Message, Models } from "@earendil-works/pi-ai";
 
 const THOUGHT = /<(thinking|thinking_mode)>[\s\S]*?<\/\1>\s*/g;
 const CALL_MARKUP = /^\s*(<invoke name=|<function_calls>)/;
@@ -8,14 +8,18 @@ export function spokenText(text: string): string {
 	return CALL_MARKUP.test(said) ? "" : said;
 }
 
-function spoken(message: Message): Message {
-	if (message.role !== "assistant") return message;
-	const content = message.content.flatMap((block): AssistantMessage["content"] => {
-		if (block.type !== "text") return [block];
+export function spokenBlocks<Block extends { type: string }>(content: readonly Block[]): Block[] {
+	return content.flatMap((block): Block[] => {
+		if (block.type !== "text" || !("text" in block) || typeof block.text !== "string") return [block];
 		const text = spokenText(block.text);
 		if (text === block.text) return [block];
 		return text.trim() ? [{ ...block, text }] : [];
 	});
+}
+
+function spoken(message: Message): Message {
+	if (message.role !== "assistant") return message;
+	const content = spokenBlocks(message.content);
 	return content.length === message.content.length && content.every((block, index) => block === message.content[index]) ? message : { ...message, content };
 }
 
