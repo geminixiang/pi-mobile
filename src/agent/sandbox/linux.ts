@@ -21,19 +21,19 @@ import {
 import { RemoteExecutionEnv } from "@earendil-works/pi-env";
 import { log } from "pi-mobile-base/log";
 import { messageOf, orLogged, sharedUntilFailure } from "pi-mobile-base/promise";
-import { after, type Cancel } from "pi-mobile-base/time";
+import { after, type Cancel, DAY } from "pi-mobile-base/time";
 import { fromBase64, toBase64 } from "../../encoding.ts";
 import { baseName } from "../../mime.ts";
 import { Linux } from "../../plugins/linux.ts";
 import { shellQuote } from "../../shell.ts";
 import { SHOWN_AS_FILE } from "../files/extension.ts";
 import type { PhoneApp } from "../platform.ts";
-import { importedMarker, importFolder } from "./linux-import.ts";
+import { importedMarker, importFolder, stagingOf } from "./linux-import.ts";
 import { type OpenDaemon, PhoneConnection } from "./phone-connection.ts";
 import { WORKSPACE, Workspace } from "./workspace.ts";
 
 const ENV_ID = "linux";
-const KEPT_OUTPUT = "/var/tmp/pi-output";
+const OUTPUT = "/var/tmp/pi-output";
 const STATE = "/var/lib/pi-mobile";
 
 const describe = (root: string) =>
@@ -116,12 +116,14 @@ class LinuxEnv implements ExecutionEnv {
 	cwd: string;
 	readonly #sessions: Sessions;
 	readonly #ready: () => Promise<void>;
+	readonly #output: string;
 	readonly #running = new Set<RemoteExecutionEnv>();
 
-	constructor(sessions: Sessions, root: string, ready: () => Promise<void>) {
+	constructor(sessions: Sessions, root: string, output: string, ready: () => Promise<void>) {
 		this.cwd = root;
 		this.#sessions = sessions;
 		this.#ready = ready;
+		this.#output = output;
 	}
 
 	async #use<T>(work: (env: RemoteExecutionEnv) => Promise<T>): Promise<T> {
@@ -255,7 +257,7 @@ class LinuxEnv implements ExecutionEnv {
 		return this.#use(async (env) => {
 			this.#running.add(env);
 			try {
-				return await kept(env, await env.exec(command, options, context));
+				return await kept(env, this.#output, await env.exec(command, options, context));
 			} finally {
 				this.#running.delete(env);
 			}
@@ -267,11 +269,11 @@ class LinuxEnv implements ExecutionEnv {
 	}
 }
 
-async function kept(env: RemoteExecutionEnv, result: Result<ShellExecResult, ExecutionError>): Promise<Result<ShellExecResult, ExecutionError>> {
+async function kept(env: RemoteExecutionEnv, output: string, result: Result<ShellExecResult, ExecutionError>): Promise<Result<ShellExecResult, ExecutionError>> {
 	const spill = result.ok ? result.value.spillPath : result.error.spillPath;
 	if (spill === undefined) return result;
-	const path = `${KEPT_OUTPUT}/${baseName(spill)}`;
-	const moved = await env.exec(`mkdir -p ${KEPT_OUTPUT} && mv -f -- ${shellQuote(spill)} ${shellQuote(path)}`, undefined, BACKGROUND_CONTEXT);
+	const path = `${output}/${baseName(spill)}`;
+	const moved = await env.exec(`mkdir -p ${shellQuote(output)} && mv -f -- ${shellQuote(spill)} ${shellQuote(path)}`, undefined, BACKGROUND_CONTEXT);
 	if (!moved.ok || moved.value.exitCode !== 0) {
 		log.warn("linux.output_not_kept", { path: spill, problem: moved.ok ? `exit ${moved.value.exitCode}` : moved.error.message });
 		return result;
@@ -281,21 +283,33 @@ async function kept(env: RemoteExecutionEnv, result: Result<ShellExecResult, Exe
 	return result;
 }
 
-export function linuxPhone(open: OpenDaemon, { workspace = WORKSPACE, state = STATE, previous }: { workspace?: string; state?: string; previous?: PhoneApp } = {}): PhoneApp {
+export function linuxPhone(
+	open: OpenDaemon,
+	{ workspace = WORKSPACE, state = STATE, output = OUTPUT, previous }: { workspace?: string; state?: string; output?: string; previous?: PhoneApp } = {},
+): PhoneApp {
 	const sessions = new Sessions(open);
 	const made = new Map<string, Promise<void>>();
+	const tidied = { at: 0 };
 	const root = (folder: string) => `${workspace}/${folder}`;
 	const prepare = async (env: RemoteExecutionEnv, folder: string) => {
 		if (previous) await importFolder(previous.folder(folder, {}), env, { state, folder, root: root(folder) });
 		getOrThrow(await env.createDir(root(folder), { recursive: true }, BACKGROUND_CONTEXT));
 	};
-	const ready = (folder: string) => () => sharedUntilFailure(made, folder, () => sessions.run("/", (env) => prepare(env, folder)));
-	const folderEnv = (folder: string) => new LinuxEnv(sessions, root(folder), ready(folder));
+	const tidy = async () => {
+		if (Date.now() - tidied.at < DAY) return;
+		tidied.at = Date.now();
+		const removed = await sessions.run("/", (env) => env.exec(`find ${shellQuote(output)} -type f -mtime +0 -delete 2>/dev/null; true`, undefined, BACKGROUND_CONTEXT));
+		if (!removed.ok) log.warn("linux.output_not_tidied", { problem: removed.error.message });
+	};
+	const ready = (folder: string) => async () => {
+		await sharedUntilFailure(made, folder, () => sessions.run("/", (env) => prepare(env, folder)));
+		await tidy();
+	};
+	const folderEnv = (folder: string) => new LinuxEnv(sessions, root(folder), output, ready(folder));
 	const here = () =>
 		sessions.run("/", async (env) => {
-			const listed = await env.listDir(workspace, BACKGROUND_CONTEXT);
-			if (!listed.ok && listed.error.code === "not_found") return [];
-			return getOrThrow(listed).flatMap((entry) => (entry.kind === "directory" ? [entry.name] : []));
+			const names = await Promise.all([workspace, `${state}/imported`, `${state}/staging`].map((path) => namesIn(env, path)));
+			return names.flat();
 		});
 	return {
 		folder: folderEnv,
@@ -305,11 +319,17 @@ export function linuxPhone(open: OpenDaemon, { workspace = WORKSPACE, state = ST
 		removeFolder: async (folder) => {
 			made.delete(folder);
 			await sessions.run("/", async (env) => {
-				for (const path of [root(folder), importedMarker(state, folder)]) getOrThrow(await env.remove(path, { recursive: true, force: true }, BACKGROUND_CONTEXT));
+				for (const path of [root(folder), importedMarker(state, folder), stagingOf(state, folder)]) getOrThrow(await env.remove(path, { recursive: true, force: true }, BACKGROUND_CONTEXT));
 			});
 			await previous?.removeFolder(folder);
 		},
 	};
+}
+
+async function namesIn(env: RemoteExecutionEnv, path: string): Promise<string[]> {
+	const listed = await env.listDir(path, BACKGROUND_CONTEXT);
+	if (!listed.ok && listed.error.code === "not_found") return [];
+	return getOrThrow(listed).map((entry) => entry.name);
 }
 
 type Arrived = { kind: "data"; session: number; data: string } | { kind: "closed"; session: number; reason: string };

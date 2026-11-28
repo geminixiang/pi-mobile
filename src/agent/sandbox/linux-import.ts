@@ -10,11 +10,13 @@ const context = BACKGROUND_CONTEXT;
 
 export const importedMarker = (state: string, folder: string) => `${state}/imported/${folder}`;
 
+export const stagingOf = (state: string, folder: string) => `${state}/staging/${folder}`;
+
 export async function importFolder(from: ExecutionEnv, to: RemoteExecutionEnv, { state, folder, root }: { state: string; folder: string; root: string }): Promise<void> {
 	const marker = importedMarker(state, folder);
 	if (getOrThrow(await to.exists(marker, context))) return;
 	if (getOrThrow(await to.exists(root, context)) || !getOrThrow(await from.exists(from.cwd, context))) return mark(to, marker, "nothing imported");
-	const staging = `${state}/staging/${folder}`;
+	const staging = stagingOf(state, folder);
 	getOrThrow(await to.remove(staging, { recursive: true, force: true }, context));
 	getOrThrow(await to.createDir(staging, { recursive: true }, context));
 	const copied = new Map<string, string>();

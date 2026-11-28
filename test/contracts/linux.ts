@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
@@ -144,20 +144,24 @@ export const checks: Check[] = [
 			}),
 	],
 	[
-		"output spilled to a file can still be read after its session is gone",
+		"output spilled to a file can still be read after its session is gone, and kept output older than a day is removed",
 		() =>
 			inWorkspace(async (workspace) => {
 				const { open, counts } = daemons();
-				const env = linuxPhone(open, { workspace }).folder("bot", {});
+				const output = join(workspace, "output");
+				mkdirSync(output);
+				const [old, fresh] = [join(output, "old.log"), join(output, "fresh.log")];
+				writeFileSync(old, "two days old");
+				writeFileSync(fresh, "an hour old");
+				utimesSync(old, new Date(Date.now() - 2 * 86_400_000), new Date(Date.now() - 2 * 86_400_000));
+				utimesSync(fresh, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+				const env = linuxPhone(open, { workspace, output }).folder("bot", {});
 				const result = ok(await env.exec("seq 1 2000", { spill: { afterBytes: 100, afterLines: 10 } }, context));
 				const kept = result.spillPath;
-				assert(kept !== undefined && kept.startsWith("/var/tmp/pi-output/"), `spilled to ${kept}`);
+				assert(kept !== undefined && kept.startsWith(`${output}/`), `spilled to ${kept}`);
 				await allExited(counts);
-				try {
-					assert((await env.readTextFile(kept, context)).ok);
-				} finally {
-					rmSync(kept, { force: true });
-				}
+				assert((await env.readTextFile(kept, context)).ok);
+				assert.deepEqual([existsSync(old), existsSync(fresh)], [false, true]);
 			}),
 	],
 	[
@@ -247,6 +251,26 @@ export const checks: Check[] = [
 				assert.deepEqual((await phone.folders()).sort(), ["bot", "left"]);
 				await phone.removeFolder("bot");
 				assert.deepEqual([existsSync(join(linux, "bot")), existsSync(join(state, "imported", "bot")), existsSync(join(old, "bot"))], [false, false, false]);
+				await allExited(counts);
+			}),
+	],
+	[
+		"a removed bot's import leftovers are listed for the sweep and removed with its folder",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const [state, linux] = ["state", "linux"].map((name) => join(workspace, name));
+				assert(state && linux);
+				mkdirSync(join(state, "staging", "cut-short"), { recursive: true });
+				writeFileSync(join(state, "staging", "cut-short", "half.txt"), "left by a killed import");
+				mkdirSync(join(state, "imported"), { recursive: true });
+				writeFileSync(join(state, "imported", "marked-only"), "imported");
+				const phone = linuxPhone(open, { workspace: linux, state });
+				assert.deepEqual((await phone.folders()).sort(), ["cut-short", "marked-only"]);
+				await phone.removeFolder("cut-short");
+				await phone.removeFolder("marked-only");
+				assert.deepEqual(await phone.folders(), []);
+				assert.deepEqual([existsSync(join(state, "staging", "cut-short")), existsSync(join(state, "imported", "marked-only"))], [false, false]);
 				await allExited(counts);
 			}),
 	],
