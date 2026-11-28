@@ -22,6 +22,8 @@ npm ci --ignore-scripts
 PI_LINUX_DIR=~/github/pi-linux/build/embed-wt/build/embed-artifact ./scripts/build-android.sh
 ```
 
+原型要和日常的 app 並存安裝時（另一個套件名 `dev.geminixiang.pimobile.linux`、名稱「pi Linux」，不會遷移日常 app 的 Bot），用 `./scripts/build-linux-side.sh [輸出路徑]`：預設讀上面那個成品、輸出 `/tmp/pi-mobile-linux-side.apk`，最後印出 pi-mobile 和 pi-linux 的版本與 APK 的 SHA-256。
+
 發布用的版本：
 
 ```sh
