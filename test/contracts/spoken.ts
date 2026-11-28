@@ -4,7 +4,7 @@ import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import { retriedAttempts } from "../../src/agent/entries.ts";
-import { spokenHistory, spokenText } from "../../src/agent/spoken.ts";
+import { spokenBlocks, spokenHistory, spokenText } from "../../src/agent/spoken.ts";
 import { finalWord } from "../../src/triggers/runs.ts";
 import { LEAKS, openRuntime, turn } from "./fixtures.ts";
 import { type Check, faux, platform, settings, settle } from "./setup.ts";
@@ -51,6 +51,8 @@ export const checks: Check[] = [
 			assert.equal(spokenText("<function_calls>\n<invoke>"), "");
 			assert.equal(spokenText("用 `<thinking>` 標籤包起來的文字"), "用 `<thinking>` 標籤包起來的文字");
 			assert.equal(spokenText("普通的回答"), "普通的回答");
+			const call = { type: "toolCall", id: "c1", name: "bash", arguments: {} };
+			assert.deepEqual(spokenBlocks([{ type: "text", text: "<thinking>只想不說</thinking>" }, call, { type: "text", text: LEAKED }]), [call, { type: "text", text: "跑完了，輸出是 done-after-silence" }]);
 		},
 	],
 	[

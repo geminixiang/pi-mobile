@@ -18,6 +18,7 @@ import { triggerNotice, triggerRun, type TriggerRun } from "../../triggers/runs.
 import { monthDayTime } from "pi-mobile-base/time";
 import { formatBytes } from "../../encoding.ts";
 import { isConnectionLost } from "../../net/network.ts";
+import { spokenBlocks, spokenText } from "../../agent/spoken.ts";
 import { InteractionCard } from "../../interaction/Interaction.tsx";
 import { isInteraction } from "../../interaction/tool.ts";
 import { withoutReplies } from "../../interaction/replies.ts";
@@ -314,14 +315,12 @@ function Thinking({ text, streaming }: { text: string; streaming?: boolean }) {
 	);
 }
 
-const BROKEN_TEXT = /^\s*(<thinking_mode>[^<]*<\/thinking_mode>\s*|<invoke name=[\s\S]*|<function_calls>[\s\S]*)$/;
-
 export function isEmptyAnswer(entry: EntryRecord): boolean {
 	const model = message(entry);
 	if (entry.kind !== "pi.assistant" || model?.role !== "assistant") return false;
 	if (model.stopReason === "error" || model.stopReason === "aborted") return false;
 	return !blocks(model.content).some(
-		(block) => block.type === "toolCall" || (block.type === "text" && block.text.trim() && !BROKEN_TEXT.test(block.text)),
+		(block) => block.type === "toolCall" || (block.type === "text" && spokenText(block.text).trim()),
 	);
 }
 
@@ -368,7 +367,6 @@ export function Content({ content, prefs, calls, streaming, run = LONE_RUN, sinc
 								</span>
 							);
 						}
-						if (streaming === undefined && BROKEN_TEXT.test(group.text)) return null;
 						const held = content[lastText] === group ? streaming : undefined;
 						return (
 							<div
@@ -507,7 +505,7 @@ export const EntryView = memo(function EntryView({
 		const aborted = model.stopReason === "aborted";
 		return (
 			<article className={`answer${aborted ? " aborted" : ""}`}>
-				<Content content={withoutReplies(blocks(model.content))} prefs={prefs} calls={calls} run={run} since={model.timestamp} />
+				<Content content={spokenBlocks(withoutReplies(blocks(model.content)))} prefs={prefs} calls={calls} run={run} since={model.timestamp} />
 				{aborted ? <div className="note">已中斷</div> : null}
 				{model.errorMessage && !aborted ? <div className="note error">{model.errorMessage}</div> : null}
 			</article>
