@@ -142,6 +142,7 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 - **斷線續傳與儲存**：`chord` 的 `keepConnected` 只重連不補送且常數寫死，對不齊 `host/protocol.json`；`pi-durable` 的 `IndexedDbStorage` 不重試 WebKit 暫停中止的交易（留 `surviveSuspension`），文件也只存 JSON（附件 `Blob` 留 `src/idb.ts`）。
 
 **外部服務**
+- **模型寫進回答的 `<thinking>` 不送回去**：Claude 偶爾把 `<thinking>…</thinking>` 寫進看得見的回答（模擬器上 88 則回答有 1 則）；這段字一旦留在對話紀錄裡，之後每次請求都被 Anthropic 以 `reasoning_extraction` 拒絕，整段對話卡死（2026-11-29 對 CLIProxyAPI 重現：兩條路都 3/3 被拒、拿掉標籤 0 次）。所以 runtime 交給 harness 的 models（`spokenHistory`，`src/agent/spoken.ts`）在每次請求前，把助手文字裡的這類標籤和零散的工具呼叫標記拿掉，一般回答和壓縮摘要都走這裡；已經卡住的對話下一次請求就恢復。畫面用同一條規則（`spokenBlocks`）把它藏起來。供應商擋下請求時（`refusal`、`incomplete.content_filter`），錯誤寫「模型的供應商擋下了這次請求」，有理由就接在後面（`src/net/network.ts`）。
 - 現在時間不放系統提示：pi-durable 每次請求都重算區段，變了就把整段再送一次，放分鐘會每一輪重送 preamble。`assistant.ts` 的 `beforeRequest` 在送出前，給每一則使用者訊息加上它自己的送出時間（只在這次請求，對話紀錄不變）；時間取自訊息的 timestamp，舊訊息每次都一樣，快取照常命中。模型不用再先呼叫 `device_info` 讀時間。
 - pi-durable 在請求超過 contextWindow 減掉保留量（預設 16k）時壓縮。把使用者的門檻加上保留量回報成 window，就會在門檻壓縮，而不是接近模型上限才壓。
 - Cloudflare 每次 refresh 都換新的 refresh token、作廢舊的，Microsoft 有時也會；新的要在下一次 refresh 之前寫回 Keystore。
