@@ -1,5 +1,7 @@
 # 調查：手機上的 Linux 環境（取代 just-bash）
 
+> 2026-11-28 後續：Android 改用自己寫的 pi-linux（不是 PRoot），形狀照這裡的建議：pi-env 的 daemon 在 guest 裡、手機當成本機的容器。現況見 [architecture.md](../architecture.md)〈手機上的 Linux〉。
+
 2026-11-10。問題：just-bash 不是真的 Linux，長的 bash 又會卡住對話；能不能在 Android 和 iOS 上都有一個「能 `apt`／`apk`、能跑 Python、Node」的 Linux 環境。標準（使用者訂的）：**不追求真正的隔離，只要一個 Linux 環境；秘密最好像電腦的容器模式一樣，由外面的代理補上，環境裡只看到假的 key**。
 
 這份是書面調查：讀了原始碼、README 和文件（附出處），**沒有在手機上跑過任何一個候選**。星數、授權、日期取自 `gh api`。

@@ -26,6 +26,20 @@
 
 **為什麼用 Capacitor？** WebView 是 pi-ai 正式支援的瀏覽器環境，串流和 WASM 都能直接用。
 
+### 手機上的 Linux（Android，原型：分支 `linux-env`）
+
+Android 上，手機 Bot 的 `read`、`write`、`edit`、`bash` 跑在 pi-linux 的 Alpine Linux（aarch64）裡；工具和工具組都沒變，iOS 照舊是原生資料夾加 just-bash（iOS 不能執行下載的程式）。
+
+- **一個接縫**：`PhoneApp`（`src/agent/platform.ts`）管手機資料夾的一切：工具用的 `folder`、檔案檢視的 `workspace`、提示的 `describe`、清掃的 `folders`、刪 Bot 的 `removeFolder`。`src/app/capacitor.ts` 有 `Linux` 外掛就給 `linuxPhone`（`src/agent/sandbox/linux.ts`），沒有就給 `builtinPhone`（`src/agent/files/phone.ts`）。Linux 開不起來時操作照實失敗，不改用 just-bash。
+- **pi-env 在 guest 裡**：手機把 Linux 當成一台本機的容器：APK 本來就附的 `pi-env-linux-arm64` 在 guest 裡跑 `pi-env serve`，TS 這邊是電腦用的同一條路（`OpenDaemon` → `PhoneConnection` → `RemoteExecutionEnv`），檔案和指令的語意都是 pi-env 的。原生只搬位元組：`Linux.open`、`write`、`close` 和 `data`、`closed` 事件（`src/plugins/linux.ts`）。
+- **兩個程序**：`LinuxPlugin`（主程序）用 `BIND_AUTO_CREATE | BIND_IMPORTANT` bind `:linux` 程序裡的 `LinuxService`，每個 session 傳一對 pipe，stderr 和核心記錄在 `:linux` 自己讀進 logcat。`:linux` 沒有自己的前景服務或 wake lock，靠主程序回合中的 `AgentService`。翻譯器出錯只會帶走 `:linux`。主程序死掉時 `:linux` 關掉 instance，guest 裡的工作一起結束（模擬器量到：同一秒內）；`:linux` 死掉時那次工具回「pi-env connection lost … outcome unknown」，要不要重跑由模型判斷。沒有 held session：主程序重開後是「Tool bash was interrupted」。
+- **每個操作一個 session，做完就關**：一個操作和它開著的 reader、watcher 結束時關掉 pi-env、`:linux` 關掉 instance；同一個 task 裡接連的呼叫（`absolutePath` → `fileInfo` → 讀檔）在下一輪事件迴圈前接上同一個 session。`Connection.close` 是永久的，下一個操作開新的。量到（S24，經過外掛和 bridge，pi 在前景）：冷啟動（`:linux` 不在）中位數約 135 ms、熱約 75 ms、同一 session 的下一個指令 8 ms。回合之間什麼都不跑（模擬器：`:linux` 60 秒 0 tick、沒有 instance、wake lock 已放）。
+- **資料放哪裡**：一個 store（`filesDir/linux/store`）給所有 Bot，Bot 的資料夾是 `/workspace/<資料夾>`，套件和 `/root` 底下的快取共用；`/tmp` 是記憶體裡的 TmpFs，操作結束後可能清空。指令溢出的完整輸出搬到 `/var/tmp/pi-output`，每天第一次用到 Linux 時刪掉超過一天的。既有 Bot 的舊手機資料夾在第一次用到時複製進來：先放 `/var/lib/pi-mobile/staging/`、逐檔比對 SHA-256、改名到 `/workspace`、寫 `imported/<資料夾>`；舊資料夾不動，之後也不覆蓋 Linux 裡的修改。刪 Bot 時 Linux 的資料夾、標記、staging 和舊資料夾一起刪；被中斷的 staging 和孤兒標記由 `folders()` 列給清掃。
+- **提示**：`describe` 告訴模型它在 Alpine、`apk add` 自己裝、每個 bash 呼叫都是乾淨的開始（不能留伺服器或背景工作）、長指令不設 timeout、沒有 GitHub 登入（只能 clone 公開 repo）、以前的 `/notes.md` 現在在資料夾裡。
+- **量到的成本**：第一次安裝 rootfs 和 pi-env 0.57 s（S24）；`apk add go git` 約 29 s、下載約 123 MiB、磁碟多 361 MB；同一個 CPU 工作在背景比在前景慢 1.3 倍（S24，`:linux` 在背景時多半在小核）；冷的 `go test` 一個中型 Go repo 約 2 分鐘、`:linux` PSS 峰值 914 MB（模擬器，guest 記憶體上限 `MemTotal/8`）。
+- **還沒量的**：S24 上螢幕關著的真實回合、Doze（有沒有電池豁免）、背景回合的 cpuset 和溫度、一次工作的耗電。
+- **建置**：只有 `PI_LINUX_DIR` 指向 pi-linux 的 embed 成品時才帶 Linux（`android/app/pi-linux.gradle` 核對格式、ABI、JNI 類別和每個檔案的大小與 SHA-256，少一個、多一個或對不上都停下）；沒設時 app 跟以前一樣。原型和日常的 app 並存安裝：`scripts/build-linux-side.sh`（`dev.geminixiang.pimobile.linux`、「pi Linux」）。
+
 ### 電腦
 
 pi-env 的 `Connection` 只會用 `spawn` 啟動子行程，WebView 做不到。手機直接用 pi-env 的 `Connection` 和 `RemoteExecutionEnv`（2026-10-26 起，取代原本的移植版 `StreamConnection`）：`node:child_process` 換成 `src/shims/node-child-process.ts`，它的 `spawn` 交給 `src/agent/sandbox/phone-connection.ts` 開 WebSocket，回傳一個像子行程的物件。那個物件只把完整的 frame 交給 pi-env；連線斷掉、電腦還保留著 daemon 時，它每 5 秒替 daemon 送一個 ping，pi-env 才不會在 30 秒沒收到東西時把連線拆掉。連線看似正常卻 20 秒沒有任何訊息時（daemon 每 5 秒會 ping），由 `ResumableSocket` 主動重接。`PhoneConnection`（`Connection` 的子類別）只多做兩件事：驗證 hello（不對就結束這條連線），以及在連線中斷的錯誤上寫明請求是「送出前就斷了」還是「已送出、結果不明」。pi-env 的 `Connection` 會對 `setInterval` 的回傳值呼叫 `unref()`，WebView 的計時器沒有這個方法，`vite-plugins/pi-env.ts` 在打包時拿掉那一行，`test/pi-env-patches.ts` 確認 pi-env 升級後那一行還在。
