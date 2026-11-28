@@ -39,6 +39,7 @@ import { extensionName, isMcpExtension, McpHub, type McpHooks } from "../mcp/mcp
 import { BotMemoryDoc, Memories } from "../memory/memory.ts";
 import { BotSkillsDoc, Skills } from "../skills/skills.ts";
 import { isThinkingLevel, type ModelInfo } from "../agent/models.ts";
+import { spokenHistory } from "../agent/spoken.ts";
 import { hostOf } from "../parse.ts";
 import type { Platform } from "../agent/platform.ts";
 import { Workspace } from "../agent/sandbox/workspace.ts";
@@ -255,7 +256,7 @@ export class AgentRuntime {
 
 	static async open(storage: Storage, settings: Settings, platform: Platform, options: Options = {}): Promise<AgentRuntime> {
 		const current = { settings };
-		const { models, infos, webSearch } = await platform.models(settings, () => current.settings.compactAt, options.onReport);
+		const { models, infos, webSearch } = await platform.models(settings, () => current.settings.compactAt, options.onReport).then((loaded) => ({ ...loaded, models: spokenHistory(loaded.models) }));
 		const registry = createRegistry();
 		const placed = new Map<string, Placed>();
 		const clouds = connectClouds(settings, platform.settings);
@@ -268,10 +269,7 @@ export class AgentRuntime {
 				settings: {
 					retry: MODEL_RETRY,
 					get extensions() {
-						return registry
-							.snapshot()
-							.installed()
-							.filter((extension) => !isMcpExtension(extension.name));
+						return registry.snapshot().installed().filter((extension) => !isMcpExtension(extension.name));
 					},
 				},
 				onReport: (report) => options.onReport?.(messageOf(report.error)),
