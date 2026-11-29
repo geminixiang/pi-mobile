@@ -2,6 +2,7 @@ import { type AuthProvider, type CallToolResult, type ContentBlock, type McpFetc
 import { type Static, Type } from "typebox";
 import { check, jsonOrText } from "../parse.ts";
 import { orLogged } from "pi-mobile-base/promise";
+import { toBase64 } from "../encoding.ts";
 
 const STATELESS_VERSION = "2026-07-28";
 const MAX_ROUNDS = 4;
@@ -44,7 +45,7 @@ const meta = {
 };
 
 const ASCII_HEADER = /^[\x20-\x7e]*$/;
-const headerValue = (value: string) => (ASCII_HEADER.test(value) ? value : `=?base64?${btoa(String.fromCodePoint(...new TextEncoder().encode(value)))}?=`);
+const headerValue = (value: string) => (ASCII_HEADER.test(value) ? value : `=?base64?${toBase64(new TextEncoder().encode(value))}?=`);
 
 const PASSING_STATUSES = new Set([401, 403, 408, 429]);
 

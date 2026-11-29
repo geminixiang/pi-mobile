@@ -72,7 +72,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | A tool that needs a native method marked `opens: "screen"` declares `effect: "screen"`, and only the catalog calls `openScreen` | `test/tools-node.ts`, `test/code-rules.ts` |
 | A WebView is created only by `WebPages.create(context, profile)`: one on pi's profile shares pi's renderer, so a spinning page freezes pi | `test/code-rules.ts` |
 | Only the phone screen code reaches the accessibility service; only `openScreen` and `keepAlive.ts` read `App.getState` | `test/code-rules.ts` |
-| Short ids come from `randomHex`, waits from `sleep`, two-digit padding from `pad`, minutes from `MINUTE`, a sort by an optional time from `soonest`: no `randomUUID().slice`, `setTimeout(resolve`, `padStart(2, "0")` or `60_000` outside their owners; JSON is parsed only through `src/parse.ts` | `test/code-rules.ts` |
+| Short ids come from `randomHex`, waits from `sleep`, two-digit padding from `pad`, minutes from `MINUTE`, a sort by an optional time from `soonest`: no `randomUUID().slice`, `setTimeout(resolve`, `padStart(2, "0")` or `60_000` outside their owners; JSON through `src/parse.ts`, base64 through `src/encoding.ts` | `test/code-rules.ts` |
 | A background job's agent name is made and read only in `src/jobs/background.ts` (`jobAgent`, `isJob`, `jobIdOf`); a path's last part is `baseName`, an HTML file is `isHtml` (`src/mime.ts`) | `test/code-rules.ts` |
 | No effect hook, timer outside `pi-mobile-base/time`, ref callback with dependencies or constant `useSyncExternalStore` snapshot (docs/effects.md) | `test/code-rules.ts` |
 | Removing a bot retires every doc kept per bot | `test/code-rules.ts` |

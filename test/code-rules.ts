@@ -157,6 +157,12 @@ const OWNED: { use: RegExp; owners: readonly string[]; fix: string; only?: RegEx
 		fix: "parse JSON at the boundary with checkJson, decode or parseJson from src/parse.ts",
 	},
 	{
+		use: /\b(atob|btoa)\(/,
+		owners: ["src/encoding.ts"],
+		fix: "turn base64 into bytes with fromBase64 and bytes into base64 with toBase64 (src/encoding.ts), and text through TextDecoder or TextEncoder on the way: atob and btoa take one byte for one character, so anything past Latin-1 comes out garbled or throws",
+		only: TYPESCRIPT,
+	},
+	{
 		use: /randomUUID\(\)\.(slice|replaceAll)\(/,
 		owners: [],
 		fix: "make a short id with randomHex(bytes) from src/encoding.ts (randomHex(4) is 8 hex characters)",

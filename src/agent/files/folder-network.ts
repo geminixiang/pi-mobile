@@ -1,6 +1,7 @@
 import { streamFetch } from "../../net/stream-fetch.ts";
 import type { HttpRequest, HttpResponse } from "./protocol.ts";
 import { headerRecord } from "../../net/http.ts";
+import { toBase64 } from "../../encoding.ts";
 
 export interface FolderNetwork {
 	githubToken?: string;
@@ -19,7 +20,7 @@ function reachable(url: string): URL | undefined {
 function withCredentials(url: URL, headers: Record<string, string>, token: string | undefined): Record<string, string> {
 	const supplied = Object.keys(headers).some((name) => name.toLowerCase() === "authorization");
 	if (!token || supplied || url.hostname.endsWith(".githubusercontent.com")) return headers;
-	const authorization = url.hostname === GIT_HOST ? `Basic ${btoa(`x-access-token:${token}`)}` : `Bearer ${token}`;
+	const authorization = url.hostname === GIT_HOST ? `Basic ${toBase64(new TextEncoder().encode(`x-access-token:${token}`))}` : `Bearer ${token}`;
 	return { ...headers, Authorization: authorization };
 }
 
