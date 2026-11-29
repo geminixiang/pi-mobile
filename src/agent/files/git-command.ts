@@ -2,6 +2,7 @@ import { type Command, defineCommand, type IFileSystem } from "just-bash/browser
 import { Type } from "typebox";
 import { check } from "../../parse.ts";
 import type { FolderFetch } from "./folder-fetch.ts";
+import { GIT_HOST } from "../../github-hosts.ts";
 
 const WRITES_COMMITS = new Set(["commit", "merge", "rebase", "cherry-pick", "revert", "tag", "stash", "pull"]);
 const TAKES_VALUE = new Set(["-C", "-c"]);
@@ -44,7 +45,7 @@ export function gitCommand(fetch: FolderFetch): Command {
 		const { createGit } = await import("just-git");
 		const command = subcommand(args);
 		const identity = WRITES_COMMITS.has(command ?? "") ? await githubIdentity(fetch) : undefined;
-		const git = createGit({ network: { allowed: ["github.com"], fetch }, ...(identity ? { identity } : {}) });
+		const git = createGit({ network: { allowed: [GIT_HOST], fetch }, ...(identity ? { identity } : {}) });
 		return git.execute(args, { ...ctx, fs: withoutLinks(ctx.fs) });
 	});
 }

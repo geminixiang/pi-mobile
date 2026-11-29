@@ -1,0 +1,10 @@
+{
+	"hosts": [
+		{ "host": "github.com", "auth": "basic" },
+		{ "host": "api.github.com", "auth": "bearer" },
+		{ "host": "uploads.github.com", "auth": "bearer" },
+		{ "host": "raw.githubusercontent.com", "auth": "token" },
+		{ "host": "codeload.github.com", "auth": "none" }
+	],
+	"suffixes": [{ "suffix": ".githubusercontent.com", "auth": "none" }]
+}

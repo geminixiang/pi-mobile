@@ -1,27 +1,23 @@
 import { streamFetch } from "../../net/stream-fetch.ts";
 import type { HttpRequest, HttpResponse } from "./protocol.ts";
 import { headerRecord } from "../../net/http.ts";
-import { toBase64 } from "../../encoding.ts";
+import { authorization, githubAuth } from "../../github-hosts.ts";
 
 export interface FolderNetwork {
 	githubToken?: string;
 }
 
-const GITHUB_HOSTS = new Set(["github.com", "api.github.com", "uploads.github.com", "codeload.github.com"]);
-const GIT_HOST = "github.com";
-
 function reachable(url: string): URL | undefined {
 	if (!URL.canParse(url)) return undefined;
 	const parsed = new URL(url);
 	if (parsed.protocol !== "https:") return undefined;
-	return GITHUB_HOSTS.has(parsed.hostname) || parsed.hostname.endsWith(".githubusercontent.com") ? parsed : undefined;
+	return githubAuth(parsed.hostname) ? parsed : undefined;
 }
 
 function withCredentials(url: URL, headers: Record<string, string>, token: string | undefined): Record<string, string> {
 	const supplied = Object.keys(headers).some((name) => name.toLowerCase() === "authorization");
-	if (!token || supplied || url.hostname.endsWith(".githubusercontent.com")) return headers;
-	const authorization = url.hostname === GIT_HOST ? `Basic ${toBase64(new TextEncoder().encode(`x-access-token:${token}`))}` : `Bearer ${token}`;
-	return { ...headers, Authorization: authorization };
+	const signed = token && !supplied ? authorization(githubAuth(url.hostname), token) : undefined;
+	return signed ? { ...headers, Authorization: signed } : headers;
 }
 
 export async function sendFromFolder(request: HttpRequest, network: FolderNetwork): Promise<HttpResponse> {

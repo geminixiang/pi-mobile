@@ -12,9 +12,11 @@ from mitmproxy import http
 
 BRIDGE_URL: str = os.environ["BRIDGE_URL"].rstrip("/")
 SECRET: str = os.environ["EGRESS_SECRET"]
-API_HOSTS: set[str] = {"api.github.com", "uploads.github.com"}
-GIT_HOST: str = "github.com"
-RAW_HOST: str = "raw.githubusercontent.com"
+GITHUB_HOSTS_FILE: str = os.environ.get("GITHUB_HOSTS_FILE", "/egress/github-hosts.json")
+with open(GITHUB_HOSTS_FILE, encoding="utf-8") as hosts_file:
+    GITHUB_AUTH: dict[str, str] = {
+        entry["host"]: entry["auth"] for entry in json.load(hosts_file)["hosts"] if entry["auth"] != "none"
+    }
 CACHE_SECONDS: float = 30
 GOOGLE_HOST: re.Pattern[str] = re.compile(r"^[a-z0-9.-]+\.googleapis\.com$")
 CLOUDFLARE_HOST: str = "api.cloudflare.com"
@@ -50,9 +52,10 @@ def authorize(client: str, service: str = "github", scope: str = "") -> dict[str
 
 
 def set_token(request: http.Request, host: str, token: str) -> None:
-    if host in API_HOSTS:
+    auth = GITHUB_AUTH[host]
+    if auth == "bearer":
         request.headers["Authorization"] = f"Bearer {token}"
-    elif host == GIT_HOST:
+    elif auth == "basic":
         basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
         request.headers["Authorization"] = f"Basic {basic}"
     else:
@@ -109,7 +112,7 @@ class Credentials:
                 lambda code, message: {"success": False, "errors": [{"code": 10000, "message": message}], "messages": [], "result": None},
             )
             return
-        if host not in API_HOSTS and host not in (GIT_HOST, RAW_HOST):
+        if host not in GITHUB_AUTH:
             return
         flow.request.headers.pop("Authorization", None)
         token = await self.token(client)

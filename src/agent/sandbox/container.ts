@@ -1,6 +1,8 @@
 import { type Static, Type } from "typebox";
 import bridgePy from "../../../sandbox/egress/bridge.py?raw";
 import credentialsPy from "../../../sandbox/egress/credentials.py?raw";
+import githubHostsJson from "../../../sandbox/egress/github-hosts.json?raw";
+import { SIGNED_HOSTS } from "../../github-hosts.ts";
 import egressDockerfile from "../../../sandbox/egress/Dockerfile?raw";
 import sandboxDockerfile from "../../../sandbox/Dockerfile?raw";
 import { log } from "pi-mobile-base/log";
@@ -72,7 +74,8 @@ const AuthorizeRequest = Type.Object({
 	body: Type.Object({ service: Type.Optional(Type.String()), scope: Type.Optional(Type.String()) }),
 });
 
-const EGRESS_FILES = { Dockerfile: egressDockerfile, "credentials.py": credentialsPy, "bridge.py": bridgePy };
+const GITHUB_ALLOW_HOSTS = `^(${SIGNED_HOSTS.map((host) => host.replaceAll(".", "\\\\.")).join("|")})(:443)?$`;
+const EGRESS_FILES = { Dockerfile: egressDockerfile.replace("@GITHUB_ALLOW_HOSTS@", GITHUB_ALLOW_HOSTS), "credentials.py": credentialsPy, "bridge.py": bridgePy, "github-hosts.json": githubHostsJson };
 
 function arch(value: string): "x64" | "arm64" | undefined {
 	const name = value.trim();

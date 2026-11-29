@@ -1,3 +1,4 @@
+import githubHosts from "../sandbox/egress/github-hosts.json" with { type: "json" };
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { parseSync } from "rolldown/utils";
@@ -687,6 +688,24 @@ function installerRule(): Finding[] {
 	);
 }
 
+const GITHUB_LIST = "sandbox/egress/github-hosts.json";
+const GITHUB_NAMES = [...githubHosts.hosts.map((entry) => entry.host), ...githubHosts.suffixes.map((entry) => entry.suffix)];
+const escaped = (name: string) => name.replaceAll(".", "\\.");
+const mentioned = (text: string, name: string) => new RegExp(name.startsWith(".") ? `(?<![\\w-])${escaped(name)}` : `(?<![\\w.-])${escaped(name)}(?![\\w-])`).test(text);
+
+function githubHostsRule(): Finding[] {
+	return checkedFiles()
+		.filter((file) => file !== GITHUB_LIST && !file.startsWith("test/") && !file.endsWith(".md"))
+		.flatMap((file) =>
+			readFileSync(file, "utf8")
+				.split("\n")
+				.flatMap((text, index) => {
+					const named = GITHUB_NAMES.filter((name) => mentioned(text.replaceAll("\\.", "."), name));
+					return named.length < 2 ? [] : [{ file, line: index + 1, rule: `lists GitHub hosts (${named.join(", ")}): the one list is ${GITHUB_LIST}; read it (src/github-hosts.ts, credentials.py, the Android asset) instead` }];
+				}),
+		);
+}
+
 const APP_ID = /\b(?:com|net|org|tw|jp|cn|kr)\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*/giu;
 const SYSTEM_IDS = ["com.android.", "com.google.android.", "com.apple.", "com.samsung.android.", "com.sec.android.", "com.osp.", "dev.geminixiang."];
 // why: Rex is a terminal host that src/computer-agents/ drives as a backend, a supported interface rather than knowledge about the user's apps
@@ -960,6 +979,7 @@ const all = [
 	...javaRule(),
 	...viewportRule(),
 	...installerRule(),
+	...githubHostsRule(),
 	...generalAgentRule(),
 	...agentsSizeRule(),
 	...powershellRule(),
