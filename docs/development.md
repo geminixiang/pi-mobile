@@ -104,11 +104,11 @@ node test/perf/fixture.ts teardown <serial>                 # 移除 Bot、provi
 - `gfxSlowMoving`、`gfxSlowMovingPct`、`gfxSlowAfterIdle` 把慢的幀（超過 1.5 個 vsync）分成兩種：離上一幀不到 4 個 vsync 的是連續動畫中的幀，看得出卡；之前閒了 4 個 vsync 以上的是閒置後的第一幀，GPU 已經降頻，常常慢，但畫面本來就停著，看不出來。`run.ts` 每 0.7 秒讀一次 `gfxinfo framestats`（只留最近 120 幀）拼出每一幀。目標仍然看 `gfxJankyPct`（全部的幀）；這兩個數字用來分辨掉的是哪一種（docs/research/streamscroll-perf.md）。「慢」是從 vsync 到畫完超過 12.5 ms，和 gfxinfo 的 deadline 不同（gfxinfo 容許排隊中的 buffer），所以 `panel` 這種一直在動的場景，`gfxSlowMoving` 會比 `gfxJankyPct` 算出的幀多。
 - 一幀的預算是 8.33 ms，超過 1.5 個 vsync（12.5 ms）就算掉幀。`gfx*` 來自 `dumpsys gfxinfo`，是畫面實際送出的幀，包含 compositor 和 GPU；`raf*`、`loaf*`、`input*` 是頁面的主執行緒（rAF 間隔、Long Animation Frames、Event Timing），用來找原因。
 - 頁面不在 120 Hz、開著的不是測試 Bot 時，`run.ts` 拒絕量。每一次量之前，熱狀態要是 0、AP 不超過 50°C，不然就等（`PERF_MAX_THERMAL_STATUS`、`PERF_MAX_AP`）。充電時手機比較熱，量要比較的數字前先拔掉。
-- `typing` 時 Samsung 把更新率降到 60 Hz（真的用手指點輸入法也一樣），GPU 也因為每個字只畫一幀而降頻，所以 `gfx*`、`gpuP99`、`raf*` 量到的是降頻，不是 app。只看 `inputP95`（按鍵到畫面，Event Timing 取整到 8 ms，S24 上是兩個 vsync，約 32–40 ms，連整串對話都不畫也一樣）和 `inputProcessingP95`（事件處理，含 React 更新，約 6–8 ms，這段才是 app 能改的）。
+- `typing` 時 Samsung 把更新率降到 60 Hz（真的用手指點輸入法也一樣），GPU 也因為每個字只畫一幀而降頻，所以 `gfx*`、`gpuP99`、`raf*` 量到的是降頻，不是 app。只看 `inputP95`（按鍵到畫面，Event Timing 取整到 8 ms，2026-10-29 在 S24 上量到約 32–40 ms，連整串對話都不畫也一樣）和 `inputProcessingP95`（事件處理，含 React 更新，同日量到約 6–8 ms，這段才是 app 能改的）。
 - 掉幀從哪裡來、哪些方向已經試過沒有用，見 [research/render.md](research/render.md)。
 - 每次 `stream` 都會在對話留下一則回答，DOM 越跑越大（每次約 +230 個節點，記在每一輪的 `nodes`）。比較前後時，兩邊都先 `teardown` 再 `setup`。
 - pi 是從通知或連結打開的時候，每次重新載入都會回到那個 Bot，不是 fixture 設定的測試 Bot。`setup` 看到開著的不是自己的 Bot 就停下來、什麼都不改（2026-11-24 以前它會把開著的那個 Bot 換成測試模型）；這時從圖示重開 pi 再跑一次 `setup`。
-- 隔了一段時間、重裝過的兩輪之間，同一版的 `stream` gfx 掉幀量到過 1.8 % 和 2.5 %。要比較的兩版在同一輪裡接著量。
+- 隔了一段時間、重裝過的兩輪之間，同一版的 `stream` gfx 掉幀量到過 1.8 % 和 2.5 %（2026-11-24，S24，見 [design/ui-package.md](design/ui-package.md)）。要比較的兩版在同一輪裡接著量。
 
 iPhone（60 Hz）用同一支 `run.ts` 加 `--ios`，經 MacBook Air 上的 CDP 橋（見 `.pi/skills/device-testing/SKILL.md` 的 iOS 一節）：
 

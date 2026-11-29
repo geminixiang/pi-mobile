@@ -20,14 +20,14 @@
 - **模型用你自己的 key**：透過 pi-ai 接 OpenAI、Anthropic、Gemini、OpenRouter、xAI、DeepSeek 等供應商，也能接任何 OpenAI 或 Anthropic 相容的端點（自架 gateway、Ollama）；可以同時用好幾家。OpenAI 也可以直接用 ChatGPT 訂閱登入。
 - **手機的能力**：天氣、附近的店家、行事曆、通知、鬧鐘、語音、記帳用的 SQLite 資料庫……都是工具，每個 Bot 可以分別開關。
 - **連接服務（MCP）**：從精選清單一鍵連接 Notion、Linear、Todoist、Stripe、Sentry 等服務，登入在瀏覽器完成。
-- **交給你的電腦**：在 tailnet 上的 Mac 或 Linux 跑一行指令，Bot 就能直接操作它，或在它的容器裡工作。
+- **交給你的電腦**：在 tailnet 上的 Mac、Linux 或 Windows 跑一行指令，Bot 就能直接操作它，或在它的容器裡工作。
 - **憑證只在手機上**：GitHub、雲端的憑證不進 sandbox，也不存在電腦上。Bot 做事不會先問你，請只給它你放心讓它用的權限。
 
 > 這是個人專案，還在早期。它會用你的帳號做事，請先讀[安全模型](docs/security.md)。
 
 ## 開始使用
 
-1. **安裝**：從[最新的 release](../../releases/latest) 下載 `pi-mobile-<版本>.apk` 安裝。需要 Android 16 以上的 arm64 手機。之後有新版時，設定頁最下面會出現「更新到 <版本>」，按一下就會下載並交給 Android 安裝；第一次 Android 會要你允許 Pi 安裝應用程式，允許後回來再按一次。iPhone（iOS 26 以上）先裝 TestFlight，再點[公開測試連結](https://testflight.apple.com/join/K8zP12T6)加入，名額 100 人；新版由 TestFlight 更新。
+1. **安裝**：點上面的 Android 徽章下載 `pi-mobile.apk`（永遠指向最新版），或從[最新的 release](https://github.com/geminixiang/pi-mobile/releases/latest) 下載 `pi-mobile-<版本>.apk` 安裝。需要 Android 16 以上的 arm64 手機。之後有新版時，設定頁最下面會出現「更新到 <版本>」，按一下就會下載並交給 Android 安裝；第一次 Android 會要你允許 Pi 安裝應用程式，允許後回來再按一次。iPhone（iOS 26 以上）先裝 TestFlight，再點[公開測試連結](https://testflight.apple.com/join/K8zP12T6)加入，名額 100 人；新版由 TestFlight 更新。
 2. **加入模型供應商**：第一次打開時，選一家供應商填上 API key，或填自訂端點的網址。到這一步就能聊天。
    - 自訂端點在自己的電腦上（例如 CLIProxyAPI）時，在那台電腦用 Tailscale Serve 給它一個 https 網址，手機填 `https://<電腦>.<tailnet>.ts.net:8318`：
      ```sh
@@ -43,7 +43,7 @@
    iex ([Text.Encoding]::UTF8.GetString((iwr -useb https://github.com/geminixiang/pi-mobile/releases/latest/download/install.ps1).Content))
    ```
 4. **（選用）** 在設定裡連接 GitHub、雲端帳號、MCP 服務。
-5. **背景執行**：在設定 › 背景執行允許通知，並讓 app 不受電池最佳化限制。
+5. **背景執行**：在設定 › 手機 › 背景執行允許通知，並讓 app 不受電池最佳化限制。
 
 ## 文件
 
