@@ -1,6 +1,6 @@
 # macOS：權限、簽章與畫面操控
 
-2026-10-23。`pi-mobile serve`（`host/main.go`）和 `pi-mobile mcp computer`（`host/computer_darwin.go`）在 macOS 上依賴的系統機制：誰被問權限、權限記在誰身上、更新後為什麼會掉，以及截圖、滑鼠鍵盤、前景 app 各用什麼 API。標「實測」的是在 Mac mini（M4，macOS 27）上量到的，其他都附 Apple 的一手出處。
+2026-10-23。`pi-mobile serve`（`host/main.go`）和 `pi-mobile mcp computer`（現位於 `host/computer/computer_darwin.go`）在 macOS 上依賴的系統機制：誰被問權限、權限記在誰身上、更新後為什麼會掉，以及截圖、滑鼠鍵盤、前景 app 各用什麼 API。標「實測」的是在 Mac mini（M4，macOS 27）上量到的，其他都附 Apple 的一手出處。
 
 ## 權限（TCC）記在誰身上
 

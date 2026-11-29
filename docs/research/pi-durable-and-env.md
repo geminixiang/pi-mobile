@@ -20,8 +20,8 @@
 - 沒寫就是 `unsafe`：中斷的呼叫不重跑，回給模型 `interrupted`。`safe` 的會重跑。
 - replay-safe 的工具如果有外部副作用，仍然要自己做到冪等。
 - **我們的狀況**：
-  - 只有天氣、地點、裝置、日曆讀取、`read_screen` 標了 `safe`。很多唯讀工具（通知、聯絡人、相片、通話、健康、`web_search`）沒標，app 被殺時會變成 `interrupted`，而不是自動重跑。
-  - MCP 工具依 `readOnlyHint` 決定 `safe`（`src/agent/mcp.ts:344`）。但 MCP 規格要 client 把 annotations 當成**不可信**（見 [mcp-2026-07-28.md](mcp-2026-07-28.md)）：一個把寫入標成唯讀的 server，它的寫入會在重開後被重跑一次。
+  - 2026-10-23 盤點時只有天氣、地點、裝置、日曆讀取、`read_screen` 標了 `safe`；之後大部分唯讀工具（`device`、`weather`、`places`、`calendar`、`tw_stocks`、`browser`、`phone-screen`、`computer-screen`、`computer-agents`、`items`）皆已補上 `replay: "safe"`。
+  - MCP 工具依 `readOnlyHint` 決定 `safe`（現位於 `src/mcp/mcp.ts:312`）。但 MCP 規格要 client 把 annotations 當成**不可信**（見 [mcp-2026-07-28.md](mcp-2026-07-28.md)）：一個把寫入標成唯讀的 server，它的寫入會在重開後被重跑一次。
 
 **平行執行**（spec §7.3、§8.3）
 - 設定的 `toolExecution` 預設是 `parallel`：同一輪的工具呼叫全部同時開始。
@@ -45,7 +45,7 @@
   - 手動。
   - 超過背景門檻：在背景壓縮，不阻擋生成。
   - 超過阻擋門檻或 context 溢出：生成會等壓縮完。
-- 我們用 `withCompaction(provider, compactAt)` 設門檻（`src/agent/runtime.ts:358`），對應設定裡的 `compactAt`。
+- 我們用 `withCompaction(provider, compactAt)` 設門檻（現位於 `src/agent/models.ts`、`src/agent/available-models.ts`），對應設定裡的 `compactAt`。
 
 ## pi-env daemon
 
@@ -69,7 +69,7 @@
 ## pi-ai
 
 - **中止**：`signal` 中止串流後，結果的 `stopReason` 是 `aborted`，已經收到的部分內容和 usage 都還在，可以放回對話繼續（README § Aborting Requests、§ Continuing After Abort）。
-- **自訂 provider 和 fetch**：我們包了 `streamFetch`（`src/agent/stream-fetch.ts`），讓 ChatGPT 訂閱登入的串流走原生 HTTP（`src/agent/chatgpt.ts:148–149`）；MCP 的 HTTP 也用原生 fetch（`nativeFetch`），因為 WebView 的 fetch 會被 CORS 擋。
+- **自訂 provider 和 fetch**：我們包了 `streamFetch`（現位於 `src/net/stream-fetch.ts`），讓 ChatGPT 訂閱登入的串流走原生 HTTP（`src/agent/chatgpt.ts`）；MCP 的 HTTP 也用原生 fetch（`nativeFetch`），因為 WebView 的 fetch 會被 CORS 擋。
 - pi-ai 支援 image generation、classification 等功能（README 目錄），我們目前沒有用。
 
 ## 我們有沒有逆著用

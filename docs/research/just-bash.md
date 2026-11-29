@@ -1,6 +1,6 @@
 # 手機資料夾的 bash（just-bash）實測
 
-2026-10-23，S24，just-bash 3.6.0。Bot 沒有連電腦時，`bash` 跑在手機上的 just-bash（TypeScript 寫的 bash，跑在 Web Worker），檔案操作經主執行緒交給 `BotFilesPlugin.java`。
+2026-10-23，S24，just-bash 3.6.0。Bot 沒有連電腦時，`bash` 跑在手機上的 just-bash（TypeScript 寫的 bash，跑在 Web Worker），檔案操作經主執行緒交給 `BotFilesPlugin.kt`（當時為 `.java`）。
 
 ## 怎麼測
 
@@ -29,7 +29,7 @@
 
 - `..`、`/../..`、絕對路徑都停在 Bot 自己的資料夾；碰不到別的 Bot 的資料夾，也碰不到 `/data`、`/sdcard`、`/etc`、`/proc`。
 - 沒有 python、node、curl、wget、tar。
-- 網路只有 `git` 和 `gh`，只到 GitHub（`github.com`、`api.github.com`、`uploads.github.com`、`codeload.github.com`、`*.githubusercontent.com`，https）。請求從 Worker 交給主執行緒，經原生 HTTP 送出（`github.com` 的 git 協定沒有 CORS 標頭）；GitHub token 在主執行緒才加上，bash 裡的環境變數、檔案、`git config` 都看不到它（`files/folder-network.ts`）。
+- 網路只有 `git` 和 `gh`，只到 GitHub（`github.com`、`api.github.com`、`uploads.github.com`、`codeload.github.com`、`*.githubusercontent.com`，https）。請求從 Worker 交給主執行緒，經原生 HTTP 送出（`github.com` 的 git 協定沒有 CORS 標頭）；GitHub token 在主執行緒才加上，bash 裡的環境變數、檔案、`git config` 都看不到它（`src/agent/files/folder-network.ts`）。
 - 「資料夾不能連網」不是安全界線：Bot 本來就能用 `web_fetch` 對任意網址送 GET、用 `github_api` 寫入，資料夾的內容模型也讀得到。要守的是憑證不進 bash：送出一次請求的傷害有限，token 外流則一直能用。
 - 不支援 symlink 和 hard link（`ENOSYS`）。
 
@@ -46,7 +46,7 @@
 
 ## 我們 patch 掉的 just-bash 問題
 
-上游沒修、或修了還沒發版的，在建置時直接改 just-bash 的瀏覽器版（`vite-plugins/just-bash.ts`）。每個 patch 是一段原文和替換，原文在 bundle 裡必須剛好出現一次，否則建置失敗並指回這份文件。just-bash 鎖定在 3.6.0；升級時這些 patch 要對新的 bundle 重做，上游已經修好的就拿掉。`npm run check` 會跑 `test/bash/patches.ts`，用 Node 載入 patch 過的 bundle 驗證 38 個情境。
+上游沒修、或修了還沒發版的，在建置時直接改 just-bash 的瀏覽器版（`vite-plugins/just-bash.ts`）。每個 patch 是一段原文和替換，原文在 bundle 裡必須剛好出現一次，否則建置失敗並指回這份文件。just-bash 鎖定在 3.6.0；升級時這些 patch 要對新的 bundle 重做，上游已經修好的就拿掉。`npm run check` 會跑 `test/bash/patches.ts`，用 Node 載入 patch 過的 bundle 驗證 41 個情境。
 
 | 問題 | 原本 | 上游 |
 |---|---|---|
@@ -180,7 +180,7 @@ Luna 錯的三題都不是 bash 的問題：它用 `read` 讀檔案的前 1,000 
 - `git` 是 [just-git](https://github.com/blindmansion/just-git) 1.10.0（MIT，純 TypeScript，沒有相依套件，壓縮用 WebView 的 `CompressionStream`），第一次用到時才載入。38 個子指令，對照 git 2.55 做隨機測試；沒有 `rev-list`、submodule、LFS、SSH 遠端。
 - 資料夾不支援 symlink，所以交給 just-git 的檔案系統拿掉 `symlink`／`readlink`：repo 裡的 symlink 會寫成內容是目標路徑的一般檔案（同 `core.symlinks=false`）。
 - commit 類的子指令（commit、merge、rebase、cherry-pick、revert、tag、stash、pull）先問 GitHub `/user`，作者用 `名字 <id+login@users.noreply.github.com>`；沒有 token 時照 git 的規則（`git config user.name`）。
-- `gh` 是自己寫的子集（`files/gh-command.ts`）：`api`（`-X`、`-f`、`-F`、`-H`、`--jq`、`--paginate`、`--input`、`graphql`）、`pr list/view/create/diff/checkout/comment/merge/close/reopen`、`issue list/view/create/comment/close/reopen`、`repo clone/view`、`search issues/prs`（跨 GitHub，`--repo`、`--owner`、`--state`、`--author`、`--label`）、`auth status`。`--json` 的欄位照 gh 的名字（`headRefName`、`author.login`…），`--jq` 交給 just-bash 的 jq。沒做的子指令和旗標回錯誤，叫模型改用 `gh api`。
+- `gh`（`src/agent/files/gh-command.ts`）：2026-10-24 初版曾實作 `api`、`pr`、`issue`、`repo`、`search`、`auth status`（下表為當時實測）；2026-11-05（`8baa80b9`）精簡為只保留 `api`（`-X`、`-f`、`-F`、`-H`、`--jq`、`--paginate`、`--input`、`graphql`）與 `auth status`，其餘皆改用 `gh api`。
 
 | 操作 | 時間 |
 |---|---|

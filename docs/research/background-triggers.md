@@ -6,7 +6,7 @@
 
 - **觸發本來就交給系統**：pi 的排程沒有自己的計時器。時間用 `AlarmManager`，事件用系統廣播、`JobScheduler`、`NotificationListenerService`、proximity alert（`TriggerStore.kt`、`TriggerEvents.kt`）。pi 被滑掉後，這些照樣觸發（S24 實測）。
 - **缺的是「觸發後誰來跑」**：一般 app 被叫醒後跑的是原生程式碼，幾秒就做完。pi 的 agent 是 WebView 裡的 JavaScript（pi-durable、pi-ai、工具），存資料靠 WebView 的 IndexedDB／OPFS，一跑就是幾十秒到幾分鐘。系統叫醒的只有原生部分；WebView 要靠 Activity 才有。
-- **Android 的答案**：精確鬧鐘＋「顯示在其他應用程式上層」，從背景把 pi 安靜地叫起來（`design/triggers.md` 方案 C），2026-10-31 已做，S24 和模擬器都實測過。另外改用 `USE_EXACT_ALARM`，排程不再晚到。
+- **Android 的答案**：精確鬧鐘＋「顯示在其他應用程式上層」，從背景把 pi 安靜地叫起來（[design/triggers.md](../design/triggers.md) 方案 C），2026-10-31 已做，S24 和模擬器都實測過。另外改用 `USE_EXACT_ALARM`，排程不再晚到。
 - **iOS 的答案**：系統不讓 app 在指定時間在背景跑任意長的工作。能準時的只有「通知」（點了才跑）和 AlarmKit（響鈴），背景工作的時間由系統決定。要真的準時又不用點，只能把 agent 放到伺服器（pi 的情況是使用者的電腦）。
 
 ## Android 有的機制

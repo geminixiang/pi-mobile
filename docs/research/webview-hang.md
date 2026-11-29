@@ -55,4 +55,4 @@ profile 少約 140 行，也少一套 Messenger 協定，隔離做法只剩一�
 
 ## 還留著的
 
-- `web.ts` 的 `htmlToText` 還在 pi 的主執行緒解析第三方 HTML。
+- `src/web/tool.ts` 的 `htmlToText` 還在 pi 的主執行緒解析第三方 HTML。
