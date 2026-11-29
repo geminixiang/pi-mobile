@@ -38,7 +38,7 @@ Android 上，手機 Bot 的 `read`、`write`、`edit`、`bash` 跑在 pi-linux 
 - **提示**：`describe` 告訴模型它在 Alpine、`apk add` 自己裝、每個 bash 呼叫都是乾淨的開始（不能留伺服器或背景工作）、長指令不設 timeout、沒有 GitHub 登入（只能 clone 公開 repo）、以前的 `/notes.md` 現在在資料夾裡。
 - **量到的成本**：第一次安裝 rootfs 和 pi-env 0.57 s（S24）；`apk add go git` 約 29 s、下載約 123 MiB、磁碟多 361 MB；同一個 CPU 工作在背景比在前景慢 1.3 倍（S24，`:linux` 在背景時多半在小核）；冷的 `go test` 一個中型 Go repo 約 2 分鐘、`:linux` PSS 峰值 914 MB（模擬器，guest 記憶體上限 `MemTotal/8`）。
 - **還沒量的**：S24 上螢幕關著的真實回合、Doze（有沒有電池豁免）、背景回合的 cpuset 和溫度、一次工作的耗電。
-- **建置**：只有 `PI_LINUX_DIR` 指向 pi-linux 的 embed 成品時才帶 Linux（`android/app/pi-linux.gradle` 核對格式、ABI、JNI 類別和每個檔案的大小與 SHA-256，少一個、多一個或對不上都停下）；沒設時 app 跟以前一樣。原型和日常的 app 並存安裝：`scripts/build-linux-side.sh`（`dev.geminixiang.pimobile.linux`、「pi Linux」）。
+- **建置**：只有 `-PpiLinux=true` 時才帶 Linux，用 `android/pi-linux.json` 釘住的 pi-linux release（下載到快取、核對 SHA-256）；`PI_LINUX_DIR` 是開發時的本機成品。`android/app/pi-linux.gradle` 核對格式、ABI、JNI 類別和每個檔案的大小與 SHA-256，少一個、多一個或對不上都停下；沒打開時不下載、app 跟 main 一樣。原型和日常的 app 並存安裝：`scripts/build-linux-side.sh`（`dev.geminixiang.pimobile.linux`、「pi Linux」）。
 
 ### 電腦
 

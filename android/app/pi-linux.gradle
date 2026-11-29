@@ -1,12 +1,10 @@
 import groovy.json.JsonSlurper
 import java.security.MessageDigest
 
-def linuxDir = System.getenv("PI_LINUX_DIR")
-def linux = null
+def sha256Of = { File found -> MessageDigest.getInstance("SHA-256").digest(found.bytes).encodeHex().toString() }
 
-if (linuxDir) {
-    def dir = file(linuxDir)
-    def fail = { String problem -> throw new GradleException("PI_LINUX_DIR=${linuxDir}: ${problem}. Point it at a pi-linux embed artifact, or unset it to build without Linux.") }
+def checked = { File dir, String source ->
+    def fail = { String problem -> throw new GradleException("pi-linux from ${source}: ${problem}.") }
     def manifestFile = new File(dir, "pi-linux-embed.json")
     if (!manifestFile.isFile()) fail("no pi-linux-embed.json")
     def manifest = new JsonSlurper().parse(manifestFile)
@@ -23,11 +21,54 @@ if (linuxDir) {
     manifest.files.each { path, entry ->
         def found = new File(dir, path)
         if (!found.isFile()) fail("${path} is missing")
-        def sha = MessageDigest.getInstance("SHA-256").digest(found.bytes).encodeHex().toString()
-        if (found.length() != entry.bytes || sha != entry.sha256) fail("${path} does not match its size and SHA-256 in pi-linux-embed.json")
+        if (found.length() != entry.bytes || sha256Of(found) != entry.sha256) fail("${path} does not match its size and SHA-256 in pi-linux-embed.json")
     }
-    linux = [dir: dir, revision: "${manifest.revision}${manifest.dirty ? "-dirty" : ""}"]
-    logger.lifecycle("pi-linux ${linux.revision} from ${linuxDir}")
+    [dir: dir, revision: "${manifest.revision}${manifest.dirty ? "-dirty" : ""}".toString(), source: source]
+}
+
+def pinned = {
+    def pinFile = new File(rootDir, "pi-linux.json")
+    if (!pinFile.isFile()) throw new GradleException("Linux is on (-PpiLinux=true) but ${pinFile} is missing: pin a pi-linux release there, or set PI_LINUX_DIR to a local artifact.")
+    def pin = new JsonSlurper().parse(pinFile)
+    if (!(pin.tag instanceof String) || !(pin.url instanceof String) || !(pin.sha256 ==~ /[0-9a-f]{64}/)) throw new GradleException("${pinFile} needs tag, url and a lowercase sha256.")
+    def cache = new File(System.getProperty("user.home"), ".cache/pi-mobile/pi-linux/${pin.sha256}")
+    def ready = new File(cache, ".verified")
+    if (!ready.isFile()) {
+        def staging = new File(cache.parentFile, "${pin.sha256}.part")
+        project.delete(staging)
+        staging.mkdirs()
+        def tarball = new File(staging, "artifact.tar.gz")
+        logger.lifecycle("pi-linux ${pin.tag}: downloading ${pin.url}")
+        new URL(pin.url).withInputStream { input -> tarball.withOutputStream { output -> output << input } }
+        def sha = sha256Of(tarball)
+        if (sha != pin.sha256) {
+            project.delete(staging)
+            throw new GradleException("pi-linux ${pin.tag} from ${pin.url} has SHA-256 ${sha}, ${pinFile} pins ${pin.sha256}; nothing was used.")
+        }
+        def unpacked = new File(staging, "artifact")
+        project.copy { from project.tarTree(project.resources.gzip(tarball)); into unpacked }
+        project.delete(cache)
+        def roots = unpacked.listFiles().findAll { it.isDirectory() || it.name == "pi-linux-embed.json" }
+        def root = new File(unpacked, "pi-linux-embed.json").isFile() ? unpacked : (roots.size() == 1 && roots[0].isDirectory() ? roots[0] : null)
+        if (root == null) throw new GradleException("pi-linux ${pin.tag}: the tarball has no pi-linux-embed.json at its top or in its single top folder.")
+        if (!root.renameTo(cache)) throw new GradleException("pi-linux ${pin.tag}: could not move the unpacked artifact to ${cache}.")
+        project.delete(staging)
+        new File(cache, ".verified").text = "${pin.tag} ${pin.sha256}\n"
+    }
+    checked(cache, "${pin.tag} (${pin.url})")
+}
+
+def wanted = findProperty("piLinux")
+def localDir = System.getenv("PI_LINUX_DIR")
+def enabled = wanted != null ? wanted.toString() == "true" : localDir != null
+def linux = enabled ? (localDir ? checked(file(localDir), "PI_LINUX_DIR=${localDir}") : pinned()) : null
+def record = new File(buildDir, "pi-linux.txt")
+if (linux) {
+    logger.lifecycle("pi-linux ${linux.revision} from ${linux.source}")
+    record.parentFile.mkdirs()
+    record.text = "${linux.revision} ${linux.source}\n"
+} else {
+    record.delete()
 }
 
 android {
