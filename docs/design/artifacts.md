@@ -6,7 +6,7 @@
 
 **成果就是 agent 資料夾裡的一個 `.html` 檔。** 不加工具、不加儲存、不加版本。agent 用既有的 `write`／`edit` 產生與修改（寫前讀內建 `html-page` 技能，避免弱模型各畫各的風格）；app 在對話裡以 `PageFrame` 內嵌呈現，在工作區裡全螢幕預覽，並走系統分享表分享成單檔（不給連結：手機上沒有 server）。
 
-- **隔離與安全（實測 WebView 133）**：`<iframe sandbox="allow-scripts" srcdoc="…" referrerpolicy="no-referrer">` 不給 `allow-same-origin`，使 `location.origin` 為 `null`（`window.Capacitor`、`androidBridge` 不存在，讀 `parent.*`、`localStorage`、`indexedDB` 皆 `SecurityError`）；`srcdoc` 最前面注入 CSP（`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:`）完全阻斷網路與 CDN。
+- **隔離與安全（2026-10-24 實測 WebView 133）**：`<iframe sandbox="allow-scripts" srcdoc="…" referrerpolicy="no-referrer">` 不給 `allow-same-origin`，使 `location.origin` 為 `null`（`window.Capacitor`、`androidBridge` 不存在，讀 `parent.*`、`localStorage`、`indexedDB` 皆 `SecurityError`）；`srcdoc` 最前面注入 CSP（`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:`）完全阻斷網路與 CDN。
 - **舊 WebView 退路**：Capacitor 的 `addWebMessageListener` 只收主 frame 訊息；退回 `addJavascriptInterface` 的舊 WebView 會把 bridge 注入所有 frame，因此不支援 `WEB_MESSAGE_LISTENER` 時不渲染、只顯示原始碼。
 - **對話內嵌高度與手勢**：卡片不做內部捲動（設高度上限會吃掉外層手勢），由腳本回報高度並將左右滑動轉交給 App 側欄（輸入框與 canvas 除外）；量過的高度記在 `localStorage`，重開時畫面外的 iframe 才不會跳動。
 - **上限**：HTML 檢視上限 2 MB（一般文字檔上限 512 KB，內嵌圖表較容易超過）。

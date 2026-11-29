@@ -58,13 +58,13 @@ pi-mobile/                 根目錄仍是 App；"workspaces": ["packages/*"]
   - `UiPlatform` 做出來是 `haptic(kind)`、`onBack(taken)`、`onResume(run)`、`copy(text)`、`pasted()`，App 用 `installPlatform` 裝上。和草稿只差一處：`onBack` 收到的函式要回報「有沒有哪一層接手」，因為沒有任何一層開著時要把 App 收到背景，那是原生的事，留在 App 這邊。
 - **每個組合元件只渲染今天就有的那一個元素：** 不加包裝 div，不用 Slot，class 由呼叫端給。
 - **列底下不讀串流時會變的 context 或 store。**
-- **不准 effect hook。** 計時器只有 `pi-mobile-base/time.ts` 一個擁有者。
+- **不准 effect hook。** 計時器只有 `packages/pi-mobile-base/src/time.ts`（`pi-mobile-base/time`）一個擁有者。
 - **動畫跟著 `Source` 走。** 寫入 `--side-*`、`--stack` 的 JS 和讀它的 CSS 放同一個資料夾。
 
 ## 候選與取捨
 
 - **A（採用）**：訊息是 App 的物件，以 props 和子元件傳入。
-- **B**：package 擁有封閉的訊息模型（`Thread<C>`、`Part<C>`），App 寫一個純函式轉換。好處是能用假資料畫出整段對話；代價是約 250–400 行的轉換，並且要保住「沒變的訊息仍是同一個物件」，否則串流時每批都重畫歷史（S24 量過：整份工具狀態失效，一次重畫 230 ms）。assistant-ui 自己的 pi 轉接器為此寫了 920 行。
+- **B**：package 擁有封閉的訊息模型（`Thread<C>`、`Part<C>`），App 寫一個純函式轉換。好處是能用假資料畫出整段對話；代價是約 250–400 行的轉換，並且要保住「沒變的訊息仍是同一個物件」，否則串流時每批都重畫歷史（2026-10-24 S24 量過：整份工具狀態失效，一次重畫 230 ms）。assistant-ui 自己的 pi 轉接器為此寫了 920 行。
 - **整個 App 搬到 `apps/mobile`**：會動到 Xcode 路徑、腳本、CI，使用者什麼都得不到，不做。
 - **assistant-ui 的狀態模型**（每則訊息一個 provider、selector 訂閱、Slot、effect）：在列的路徑上加訂閱和包裝，違反我們量過的效能規則，不採用。
 
