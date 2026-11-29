@@ -83,7 +83,7 @@ func TestAPhoneThatVanishesLeavesNoOpenConnectionWhileItsSessionIsHeld(t *testin
 			_ = raw.SetLinger(0)
 			_ = raw.Close()
 		},
-		"fin without a close frame": func(_ *websocket.Conn, raw *net.TCPConn) { _ = raw.Close() },
+		"fin without a close frame":           func(_ *websocket.Conn, raw *net.TCPConn) { _ = raw.Close() },
 		"reattach that closes without a code": func(conn *websocket.Conn, _ *net.TCPConn) { _ = conn.CloseNow() },
 	}
 	for name, drop := range vanish {

@@ -54,7 +54,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | Rule | Enforced by |
 |---|---|
 | No comments except `// why:` | `test/no-comments.ts` |
-| Strict TypeScript: `strict`, no unused locals or parameters, every path returns, no switch fallthrough, `override` written out, an index into an array or record may be `undefined` | `tsc` (`tsconfig.json`) |
+| Strict TypeScript: `strict`, no unused locals or parameters, every path returns, no switch fallthrough, `override` written out, an index into an array or record may be `undefined`, side-effect imports resolve, nothing unreachable | `tsconfig.json` |
 | App entries reach every `src/` file; another file uses every export (`src/shims/` mirror Node) | `test/code-rules.ts` |
 | No `any`, `!`, `<T>` cast or swallowed catch; an `as` has a `// why:` line right above it | `test/code-rules.ts` |
 | Tools defined with `defineAppTool`, in the catalog, a toolset, the tool list, the snapshot | `test/tools-node.ts` |
@@ -82,7 +82,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | A JSX `style` sets only `--custom-properties`; a `transition` never names a layout property | `test/code-rules.ts`, Stylelint (`stylelint/transition-no-layout.js`) |
 | No `.menu` or `.group` box around a list: a list is a `RowList` on the background | Stylelint (`selector-class-pattern`), `test/code-rules.ts` |
 | No focus ring anywhere (`:focus-visible` is forbidden; `*` resets `outline`); no line along one side of a box (`border-left`/`right`/`inline`, a sideways inset shadow): selection is a background or ✓; font weights are 400 or 700 (Chinese fonts on Android have no 500/600) | Stylelint (`selector-pseudo-class-disallowed-list`, `stylelint/no-side-stripe.js`, `declaration-property-value-allowed-list`) |
-| Android code is Kotlin: no `.java` file; scripts are `.js`, never `.mjs` or `.cjs` (`package.json` sets `"type": "module"`) | `test/code-rules.ts` |
+| Android code is Kotlin: no `.java` file; scripts are `.js`, never `.mjs` or `.cjs` | `test/code-rules.ts` |
 | A bot's tools are its toolsets (`Bot.off`) and place projected onto tool names (`removedTools`), written only by `BotToolsets` | `test/contracts/where.ts`, `test/contracts/bots.ts`, `test/toolsets.ts`, `test/code-rules.ts` |
 | Which toolsets a bot on the phone or a computer gets, and which tools its prompt names, come from `where` in `toolsets.ts` (`isAt`, `removedTools`) | `test/contracts/computers.ts`, `test/contracts/where.ts` |
 | Every setting says whether it applies in place or restarts the runtime (`APPLY` in `runtime.ts`) | `tsc` |
@@ -100,7 +100,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | `src/computer/` (pairing, commands on a computer, the resumable link) never imports `src/agent/sandbox/`: sandbox depends on computer, not the other way | `test/code-rules.ts` |
 | Values the phone and the computer must agree on live once, in `host/protocol.json`; the phone gives up reattaching before the computer lets a held session go | `host/protocol.go`, `test/contracts/resume.ts` |
 | The resume protocol delivers every input and output exactly once and in order or ends with a named failure, and the phone gives up before the computer lets a session go (an exhaustive model, which must also catch the known bugs) | `test/resume-model.ts` |
-| The computer-side host passes `go vet` and its tests | `npm run check:host`, part of `npm run check` |
+| The host passes `gofmt`, `go vet` and its tests | `npm run check:host`, part of `npm run check` |
 | A commit that changes a `.tsx` or `.css` in `src/`/`packages/` has an `Evidence:` line (screenshots before and after, perf numbers, or `none, <why>`), checked for commits not yet on `origin/main` | `test/evidence.ts` |
 | The app bundles, each Node builtin shimmed or listed | `test/bundle.ts` |
 | `npm run check` passes on every push to main and on every PR | `.github/workflows/check.yml` |
