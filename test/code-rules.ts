@@ -154,7 +154,7 @@ const OWNED: { use: RegExp; owners: readonly string[]; fix: string; only?: RegEx
 	},
 	{
 		use: /\bBotIndex\b/,
-		owners: ["src/agent/bots.ts", "src/runtime/runtime.ts", "src/agent/bot-toolsets.ts"],
+		owners: ["src/agent/bots.ts", "src/runtime/runtime.ts", "src/runtime/removal.ts", "src/agent/bot-toolsets.ts"],
 		fix: "read the bots with botsIn (src/agent/bots.ts) or runtime.bots(), which leave out a bot being removed; only the runtime edits the index, and BotToolsets a bot's toolset choices",
 	},
 	{
@@ -542,7 +542,7 @@ const MAX_LINES = 400;
 const LONG_FILES: Record<string, number> = {
 	"src/agent/files/phone-env.ts": 445,
 	"src/mcp/mcp.ts": 473,
-	"src/runtime/runtime.ts": 600,
+	"src/runtime/runtime.ts": 564,
 	"src/tw-stocks/tool.ts": 465,
 	"src/app/App.tsx": 514,
 	"src/app/chat/Chat.tsx": 419,
@@ -627,7 +627,7 @@ function plainStorageRule(): Finding[] {
 		});
 }
 
-const BOT_REMOVAL = "src/runtime/runtime.ts";
+const BOT_REMOVAL = "src/runtime/removal.ts";
 
 function keptPerBot(node: Node): string | undefined {
 	if (node.type !== "VariableDeclarator" || !isNode(node.id) || typeof node.id.name !== "string" || !isNode(node.init) || node.init.type !== "CallExpression") return undefined;

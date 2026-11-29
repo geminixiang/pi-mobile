@@ -44,14 +44,6 @@ export async function botsIn(reader: Pick<DocumentReader, "snapshot">, context: 
 	return ((await reader.snapshot(BotIndex, context))?.items ?? []).filter((bot) => !bot.removing);
 }
 
-export const LeftFolders = defineDoc<{ items: { folder: string; computer: string }[] }>({
-	kind: "app.left-folders",
-	version: 1,
-	scope: "session",
-	initial: () => ({ items: [] }),
-	checkpointWhen: checkpointEvery64,
-});
-
 export const AVATARS = [
 	{ id: "helper", label: "助手" },
 	{ id: "secretary", label: "秘書" },

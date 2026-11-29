@@ -1,4 +1,4 @@
-import { Forms, FormsDoc } from "../agent/forms.ts";
+import { Forms } from "../agent/forms.ts";
 import { type ResultCard, ResultsDoc } from "../agent/results.ts";
 import { entryText } from "../agent/entries.ts";
 import { OutsideDoc, said } from "../agent/outside.ts";
@@ -27,17 +27,17 @@ import type { ContextShape, ToolCost } from "../agent/context-shape.ts";
 import { pairedHosts } from "../computer/pairing.ts";
 import { computerOf, Jobs } from "../jobs/jobs.ts";
 import { agentState } from "../computer-agents/tool.ts";
-import { deleteAttachments } from "../attachments/attachments.ts";
 import { BotToolsets } from "../agent/bot-toolsets.ts";
-import { afterUserMessage, avatarOf, type Bot, botFields, BotIndex, botsIn, DEFAULT_BOT, LeftFolders, NEW_BOT_OFFER } from "../agent/bots.ts";
+import { afterUserMessage, avatarOf, type Bot, botFields, BotIndex, botsIn, DEFAULT_BOT, NEW_BOT_OFFER } from "../agent/bots.ts";
 import { uuidv7 } from "@earendil-works/pi-ai/utils/uuid";
 import { builtinExtensions } from "./catalog.ts";
+import { clearLeftFolders, finishRemoval, type Leaving } from "./removal.ts";
 import { connectClouds } from "../clouds/clouds.ts";
 import type { CloudService } from "../clouds/tool.ts";
 import type { WebConfig } from "../agent/available-models.ts";
 import { extensionName, isMcpExtension, McpHub, type McpHooks } from "../mcp/mcp.ts";
-import { BotMemoryDoc, Memories } from "../memory/memory.ts";
-import { BotSkillsDoc, Skills } from "../skills/skills.ts";
+import { Memories } from "../memory/memory.ts";
+import { Skills } from "../skills/skills.ts";
 import { isThinkingLevel, type ModelInfo } from "../agent/models.ts";
 import { spokenHistory } from "../agent/spoken.ts";
 import { hostOf } from "../parse.ts";
@@ -289,7 +289,7 @@ export class AgentRuntime {
 			for (const bot of (await runtime.#allBots()).filter((candidate) => candidate.removing)) {
 				await orLogged(runtime.#finishRemoval(bot), "bot.finish_removal_failed", undefined, { bot: String(bot.id) });
 			}
-			await orLogged(runtime.#clearLeftFolders(), "bot.clear_left_folders_failed", undefined);
+			await orLogged(clearLeftFolders(runtime.#leaving), "bot.clear_left_folders_failed", undefined);
 			await runtime.jobs.resume();
 		})();
 		return runtime;
@@ -386,50 +386,14 @@ export class AgentRuntime {
 		await this.#finishRemoval(bot);
 	}
 
-	async #finishRemoval(bot: Bot): Promise<void> {
-		await this.jobs.stopOwned(this.workplaces.hosts(), bot.id, bot.folder);
-		await this.triggers.removeBot(bot.id);
-		await (await this.#harness.conversation(bot.id, context))?.abort(context, { background: true });
-		const phone = this.#platform.phone;
-		if (phone) await orLogged(phone.removeFolder(bot.folder), "bot.remove_phone_folder_failed", undefined, { bot: bot.folder });
-		const browser = this.#platform.browser;
-		if (browser) await orLogged(browser.forget(String(bot.id)), "bot.remove_browser_failed", undefined, { bot: String(bot.id) });
-		const reports = this.#platform.reports;
-		if (reports) await orLogged(reports.forget(String(bot.id)), "bot.remove_reports_failed", undefined, { bot: String(bot.id) });
-		await orLogged(deleteAttachments({ conversationId: String(bot.id) }), "bot.remove_attachments_failed", undefined, { bot: String(bot.id) });
-		await this.#harness.commit(async (tx) => {
-			const items = (await tx.doc(BotIndex)).items;
-			const at = items.findIndex((candidate) => candidate.id === bot.id);
-			if (at >= 0) items.splice(at, 1);
-			await tx.retireDoc(BotMemoryDoc, bot.id);
-			await tx.retireDoc(BotSkillsDoc, bot.id);
-			await tx.retireDoc(FormsDoc, bot.id);
-			await tx.retireDoc(ResultsDoc, bot.id);
-			await tx.retireDoc(OutsideDoc, bot.id);
-			(await tx.doc(LeftFolders)).items.push(...this.workplaces.containers().map(({ key }) => ({ folder: bot.folder, computer: key })));
-		}, context);
-		await this.#publishBots();
-		void orLogged(this.#clearLeftFolders(), "bot.clear_left_folders_failed", undefined);
+	get #leaving(): Leaving {
+		return { harness: this.#harness, platform: this.#platform, workplaces: this.workplaces, jobs: this.jobs, triggers: this.triggers };
 	}
 
-	async #clearLeftFolders(): Promise<void> {
-		const left = (await this.#harness.snapshot(LeftFolders, context))?.items ?? [];
-		const containers = this.workplaces.containers();
-		const cleared = new Set<string>();
-		for (const computer of new Set(left.map((item) => item.computer))) {
-			const sandbox = containers.find((candidate) => candidate.key === computer)?.sandbox;
-			for (const { folder } of left.filter((item) => item.computer === computer)) {
-				const removed = sandbox ? await orLogged(sandbox.remove(folder).then(() => true), "bot.remove_container_folder_failed", false, { bot: folder, computer }) : true;
-				if (!removed) break;
-				cleared.add(`${computer}\n${folder}`);
-			}
-		}
-		if (cleared.size === 0) return;
-		await this.#harness.commit(async (tx) => {
-			const items = (await tx.doc(LeftFolders)).items;
-			const kept = items.filter((item) => !cleared.has(`${item.computer}\n${item.folder}`));
-			items.splice(0, items.length, ...kept);
-		}, context);
+	async #finishRemoval(bot: Bot): Promise<void> {
+		await finishRemoval(bot, this.#leaving);
+		await this.#publishBots();
+		void orLogged(clearLeftFolders(this.#leaving), "bot.clear_left_folders_failed", undefined);
 	}
 
 	subscribeActivity(listener: (busy: ReadonlySet<ConversationId>) => void): () => void {
