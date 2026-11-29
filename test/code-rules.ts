@@ -512,6 +512,25 @@ function letRule(): Finding[] {
 	return [];
 }
 
+// why: counts regex literals written inside a function in src/ and the packages, which only goes down: a genuine pattern is a named constant, and what these mostly do is parsing
+const REGEXES = 122;
+
+function regexesIn(node: unknown, inFunction: boolean): number {
+	if (!isNode(node)) return 0;
+	const here = inFunction && node.type === "Literal" && typeof node.regex === "object" && node.regex !== null ? 1 : 0;
+	const inside = inFunction || node.type === "FunctionDeclaration" || isFunction(node);
+	return children(node).reduce((sum, child) => sum + regexesIn(child, inside), here);
+}
+
+function regexRule(): Finding[] {
+	const count = checkedFiles()
+		.filter((file) => inSource(file) && SCRIPT_FILE.test(file))
+		.reduce((sum, file) => sum + regexesIn(parseSync(file, readFileSync(file, "utf8")).program, false), 0);
+	if (count > REGEXES) return [{ file: "test/code-rules.ts", line: 1, rule: `${count} regular expressions written inside functions in src/ and the packages, ${REGEXES} allowed (REGEXES): reach for a string method (startsWith, includes, split, slice) or a real parser first; a genuine pattern is short and a named constant at the top of its file` }];
+	if (count < REGEXES) return [{ file: "test/code-rules.ts", line: 1, rule: `${count} regular expressions inside functions, fewer than REGEXES (${REGEXES}): lower it to ${count} so the ratchet holds` }];
+	return [];
+}
+
 const MAX_LINES = 400;
 // why: files already past MAX_LINES, each held at its size until it is split by responsibility; the numbers only go down
 const LONG_FILES: Record<string, number> = {
@@ -906,6 +925,7 @@ const all = [
 	...sheetImportRule(),
 	...sheetOwnerRule(),
 	...letRule(),
+	...regexRule(),
 	...lengthRule(),
 	...runtimeRule(),
 	...botDocRule(),

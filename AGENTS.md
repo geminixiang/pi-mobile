@@ -20,7 +20,7 @@ Android app (Capacitor + React) running a pi-durable agent on the phone. See doc
 - Functional by default: pure functions and data pipelines (`filter`, `map`), side effects at the edges. Mutation inside a function (`push`, `Map.set`, a `for` loop) is fine when the function is pure from outside. A class only for something with a lifetime (a connection, a WebView).
 - Errors are values: an outcome the caller should handle (not found, denied, unreachable) is a returned union such as `{ ok: false; reason: "denied" }`, not a `throw`. Throw only for a broken invariant, or where a library's contract expects it (a pi tool's `execute`, pi-env's `ExecutionEnv`).
 - Make illegal states unrepresentable: a discriminated union (`{ state: "open"; socket } | { state: "closed"; reason }`), not booleans plus optional fields that must agree. React state with more than one moving part goes through `useReducer` over such a union, with pure transitions.
-- Few regular expressions: reach for string methods (`startsWith`, `includes`, `split`, `slice`) or a real parser first. A regex is for a genuine pattern, kept short and held in a named constant; a long or stacked one is a sign the input wants parsing.
+- Few regular expressions: reach for string methods or a real parser first. A regex is for a genuine pattern, kept short and held in a named constant; a long or stacked one is a sign the input wants parsing.
 - Names are complete but not wordy: one precise word (`save`, not `saveFileToDiskAndNotify`), with types and placement carrying the rest.
 - Code is grouped by feature: one folder holds a feature's UI, styles, logic, plugin and tool (`src/browser/`). New features start that way; an existing feature moves into its folder when it is refactored.
 - Models to read like: the pi packages (`@earendil-works/*`), the Go standard library, and type-driven Elm/Rust code.
@@ -93,7 +93,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | No third-party app id in `src/` (exceptions listed with a reason) | `test/code-rules.ts` |
 | AGENTS.md only shrinks (`AGENTS_WORDS`) | `test/code-rules.ts` |
 | Every styled class is used (by name, or as `prefix-${…}`; a library's are in `EXTERNAL_CLASSES`); a folder's sheet names its folder's classes; `index.css` imports it | `test/code-rules.ts` |
-| `let` declarations in `src/` are counted in `LETS`, which only goes down | `test/code-rules.ts` |
+| `let` declarations and regexes inside functions are counted in `LETS` and `REGEXES`, which only go down | `test/code-rules.ts` |
 | A file in `src/` has at most 400 lines; the longer ones are held at their size in `LONG_FILES` until split, and the numbers only go down | `test/code-rules.ts` |
 | A feature folder does not import `AgentRuntime`; the files that still do are listed in `RUNTIME_USERS`, which only shrinks | `test/code-rules.ts` |
 | `src/` has four layers (base < core < feature < shell, `LAYER_OF`) over `packages/*`; imports only go down, into a package by name through its `exports`; a package lists what it imports, reaches nothing outside itself, and `pi-mobile-ui` lists no `@capacitor/*` or `@earendil-works/*`; `src/` rules cover packages | `test/code-rules.ts` |
