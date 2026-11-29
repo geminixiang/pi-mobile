@@ -12,7 +12,7 @@
 - App 允許明文 HTTP（`network_security_config.xml`），因為自架的模型 gateway 和電腦上的 pi-mobile 都只透過 Tailscale 連線，WireGuard 已經加密。
 - Bot 共用一個容器，所以一個 Bot 讀得到其他 Bot 的資料夾；它被要求只寫在自己的資料夾，但這只是提示，不是隔離。
 - 「直接」的指令以你的帳號在電腦上執行，沒有 egress proxy，用的是電腦自己的登入。
-- 「手機畫面」用 Android 的無障礙服務，Bot 能看到並操作手機上任何 app（開 app、點、滑、打字）。預設關閉，要你自己在 Android 的無障礙設定打開；開了之後，有開這個工具組的 Bot 在回答時才會用，畫面內容（密碼欄除外）會送給模型。不想讓某個 Bot 用，就在 Bot 面板關掉「手機畫面」。跟錢有關的一律由你自己按：畫面上看得到金額時，Bot 只能捲動、等待、讀畫面和返回，其他動作在執行前就被原生程式擋下；密碼欄位 Bot 不打字。這是寫死的規則，不經過模型判斷，也沒有開關（`ScreenMoney.kt`、`ios/AgentScreen/ScreenMoney.swift`；理由見 [research/agent-payments.md](research/agent-payments.md)）。寫成文字的金額（「640 元」）認不出來。不涉及錢的送出、發佈、刪除、預訂另有一關：每一下點擊或送出鍵執行前，由模型判斷「這一下會不會送出東西」和「你有沒有講明內容和對象」；會送出又沒講明，就停在那一下之前，用「送出這次／不要」問你，你按「送出這次」後只放行那一下一次。判斷優先用 classifier，沒有時改問 Bot 自己的主模型；兩者都失敗就當作要問你（`src/phone-screen/confirm.ts`、`src/agent/outside.ts`）。
+- 「代你操作 App」用 Android 的無障礙服務，Bot 能看到並操作手機上任何 app（開 app、點、滑、打字）。預設關閉，要你自己在 Android 的無障礙設定打開；開了之後，有開這個工具組的 Bot 在回答時才會用，畫面內容（密碼欄除外）會送給模型。不想讓某個 Bot 用，就在 Bot 面板關掉「代你操作 App」。跟錢有關的一律由你自己按：畫面上看得到金額時，Bot 只能捲動、等待、讀畫面和返回，其他動作在執行前就被原生程式擋下；密碼欄位 Bot 不打字。這是寫死的規則，不經過模型判斷，也沒有開關（`ScreenMoney.kt`、`ios/AgentScreen/ScreenMoney.swift`；理由見 [research/agent-payments.md](research/agent-payments.md)）。寫成文字的金額（「640 元」）認不出來。不涉及錢的送出、發佈、刪除、預訂另有一關：每一下點擊或送出鍵執行前，由模型判斷「這一下會不會送出東西」和「你有沒有講明內容和對象」；會送出又沒講明，就停在那一下之前，用「送出這次／不要」問你，你按「送出這次」後只放行那一下一次。判斷優先用 classifier，沒有時改問 Bot 自己的主模型；兩者都失敗就當作要問你（`src/phone-screen/confirm.ts`、`src/agent/outside.ts`）。
 - 手機資料夾的 bash 有 `git` 和 `gh`，可以連 GitHub（只有 GitHub）。GitHub token 在 app 送出請求時才加上，不會出現在 bash 的環境變數、檔案或 git 設定裡；push、開 PR、留言一樣不會先問你。
 - 電腦上的 pi-mobile 只聽電腦的 Tailscale 位址（不聽區域網路），每個請求都用 `tailscale whois` 確認是你同一個 Tailscale 帳號的另一台裝置；這台電腦自己、tagged 裝置和瀏覽器網頁（`Origin`）一律拒絕。除了 `/version` 和 `/pair`，還要帶配對過的金鑰。所以登入你的 Tailscale 帳號、又配對過的手機，都能操作這台電腦。手機遺失時，在電腦上執行 `pi-mobile devices` 和 `pi-mobile unpair <名稱>`（它開著的指令 5 秒內結束），或到 Tailscale 後台移除它。
 - 手機只把配對碼、金鑰和指令送到 tailnet 裡的位址（`*.ts.net`、Tailscale IP、MagicDNS 短名稱），填成區網 IP 或 `mac.local` 會直接拒絕。
@@ -36,7 +36,7 @@
 - 螢幕使用時間和數位助理是 Android 的「受限制的設定」：不是從 Play 商店裝的 app，要先在 pi mobile 的應用程式資訊頁按「⋮ › 允許受限制的設定」才能打開。
 - 通話紀錄和簡訊在 Google Play 只開放給預設的電話和簡訊 app；pi 是自己安裝的，所以是一般的執行期權限。
 - 附件只讀 PDF、Word（docx）、Excel（xlsx）、CSV 和純文字；舊版 doc、xls 和 PowerPoint 不支援。分享單一檔案最大 20 MB。
-- 鎖屏時，手機的網路偶爾會短暫中斷，正在跑的 sandbox 指令會失敗；指令已經送到電腦的，錯誤會說結果不明，agent 要先確認再重試。
+- 鎖屏時，手機的網路偶爾會短暫中斷：電腦上的 session 會保留 15 分鐘讓手機自動續傳，但若超過手機重連上限（4.5 分鐘有網路重試）、電腦已放手或緩衝滿了，進行中的指令會失敗；指令已經送到電腦的，錯誤會說結果不明，agent 要先確認再重試（見 [design/resume-protocol.md](design/resume-protocol.md)）。
 
 ## 安全設計與邊界
 

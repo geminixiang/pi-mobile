@@ -20,7 +20,7 @@
 | 讀一次非同步的資料 | `useLoaded(load, deps)`（`pi-mobile-ui/store`）：換 deps 時回到讀取中，帶錯誤訊息。要保留上一個值時用 `useSubscribed(initial, promised(load), deps)` |
 | 輪詢 | `usePolled(read, everyMs, deps)`；`read` 回 `undefined` 表示這次沒讀到，保留上一個值 |
 | 回到前景時重讀原生的狀態 | `useSubscribed(initial, resumed(read), deps)`（`pi-mobile-ui/platform`）；只聽回到前景用 `onResume(run)` |
-| 隨時間變的值（時鐘、顯示兩秒、淡出之後） | 一個 store，它的 subscribe 啟動 `every`、`after` 或 `eachFrame` 並回傳取消：`useNow`、`useBriefly`、`useExpired`（`pi-mobile-ui/store`）、`useSmoothText` |
+| 隨時間變的值（時鐘、顯示兩秒、淡出之後） | 一個 store，它的 subscribe 啟動 `every`、`after` 或 `eachFrame` 並回傳取消：`useNow`（`src/jobs/JobsContext.ts`）、`useBriefly`、`useExpired`（`pi-mobile-ui/store`）、`useSmoothText`（`src/app/chat/streaming.tsx`） |
 | 跟著一個 DOM 元素的事（量尺寸、出現時聚焦、`ResizeObserver`、`MutationObserver`、聽 `window` 的事件、離開時存檔或中止） | `useCallback(…, [])` 的 ref callback，回傳 cleanup；要用到的 props 從 render 時寫入的 ref 讀（`latest.current`） |
 | prop 變了要做事（面板開關的動畫和焦點、瀏覽器面板開關時的原生呼叫） | 不要等 render：讓狀態的擁有者可以訂閱（`Source<T>`：`{ subscribe, read }`，`pi-mobile-ui/store`），做事的物件在自己元素的 ref callback 裡訂閱它，在 listener 裡反應。`SidePanel` 的 `place`、`PageStack` 的 `opened`、`BrowserSheet` 的 `screen` 都是這樣；元件自己的狀態要給別人跟時用 `useStore` 回傳的第三個值，或 `cell(initial)` |
 | 一個狀態轉換要帶副作用（瀏覽器面板開了要截圖、關了要收起原生畫面） | 在做轉換的那個函式裡做：`step(event)` 算出前後兩個狀態，再照差異反應（`BrowserSheet.tsx`） |
@@ -47,6 +47,6 @@
 
 ## 量過、要知道的地方
 
-- 對話的 view 由 `src/app/session.ts` 訂閱、`App.tsx` 用 `useSyncExternalStore` 讀，每次變更同步 render 一次。在桌機 Chrome 用 `test/perf/server.ts` 量過：串流時 view 每 150 ms 的一批才變一次（10 秒 66 到 67 次），pi-durable 的 watch 已經把同一批的變更併起來，React 的 commit 數和原本用 `setState` 時一樣。
+- 對話的 view 由 `src/app/session.ts` 訂閱、`App.tsx` 用 `useSyncExternalStore` 讀，每次變更同步 render 一次。2026-11-16 在桌機 Chrome 用 `test/perf/server.ts` 量過：串流時 view 每 150 ms 的一批才變一次（10 秒 66 到 67 次），pi-durable 的 watch 已經把同一批的變更併起來，React 的 commit 數和原本用 `setState` 時一樣。
 - 對話黏在底部用 `MutationObserver`（`Chat.tsx` 的 `follow`），不是 `ResizeObserver`。原因有兩個，都量過：`ResizeObserver` 要多包一層內容的 div，舊訊息的 `content-visibility` 佔位高度就從 0 變成 320 px（現在是被 `.transcript` 的 flex 壓成 0），捲動位置和往上捲時一次展開幾則都變了；而且它在排版之後才通知，那時最上面的佔位已經被當成在畫面上、展開過一次，接著一路展開到底。`MutationObserver` 在 commit 之後、排版之前通知，跟原本每次 render 後捲到底的時機一樣。串流中的那一則另外用 `ResizeObserver` 跟（圖片、圖表載入後變高）。
 - `src/app/chat/streaming.tsx` 的串流文字在 rAF 裡同步 render（SyncLane），等 S24 量過再決定要不要改。

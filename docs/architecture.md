@@ -45,7 +45,7 @@ pi-env 的 `Connection` 只會用 `spawn` 啟動子行程，WebView 做不到。
 
 ### 憑證與 egress proxy
 
-每個 sandbox 的 HTTP(S) 流量都經過 `pi-egress`（mitmproxy + `sandbox/egress/credentials.py`）。它只攔下表裡的主機，其他網站（pip、npm、apt）直接放行、不解密。Proxy 的 CA 在容器第一次連線時裝進去。
+每個 sandbox 的 HTTP(S) 流量都經過 `pi-mobile-egress`（mitmproxy + `sandbox/egress/credentials.py`）。它只攔下表裡的主機，其他網站（pip、npm、apt）直接放行、不解密。Proxy 的 CA 在容器第一次連線時裝進去。
 
 | | GitHub | Google Cloud | Cloudflare | Azure |
 |---|---|---|---|---|
@@ -76,7 +76,7 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 - **網路來源只有一個**：`src/net/network.ts` 的 `deviceNetwork`。它聽 `@capacitor/network`、瀏覽器的 `online`／`offline` 和回到前景（`visibilitychange`）。
 - **VPN 不等於有網路**：開著 Tailscale 時，預設網路是 VPN。Wi‑Fi 和行動數據都關了，`@capacitor/network` 仍說有網路；進行中的連線也不會被系統切斷，只會靜靜卡住，`fetch` 不報錯（2026-11-04 在 S24 上量到：Wi‑Fi 回來 5 分鐘了，回答還是沒動）。所以 Android 上收到它的通知後，改問 `System.network`（`SystemPlugin.kt`）：VPN 以外還有沒有通過驗證、能上網的網路。iOS 照舊用外掛的狀態。
 - **重試留下的失敗嘗試**：pi-durable 把每次失敗的嘗試存成一則回答。後面有重試接著的，對話裡只顯示一行「網路斷了，重新回答」（不是網路造成的，就寫「重新回答：錯誤訊息」），半截的字不顯示；重試用完仍失敗的那一則照常顯示錯誤。
-- **送給自訂端點的請求用 gzip 壓縮**：每一步都要重送整段對話（2026-11-26 在 S24 量到一個排程 Bot 每次約 235k tokens，行動數據上傳 43.7 MB／1 h 48 min，電量 84% 花在行動網路）。所以 `src/net/gzip.ts` 對每個網址先送兩個未知模型名稱的小請求（一個壓縮、一個不壓縮），兩個回的錯誤都提到這個名稱，才算這個端點讀得懂 gzip，之後才壓縮；讀不懂、或擋下 `Content-Encoding` 的端點照舊不壓縮。這個判斷只存在記憶體裡，因為同一個位址上的閘道可能換版本；app 重開後再問一次。CLIProxyAPI 8.1.3 讀得懂，文字約壓到 1/3。
+- **送給自訂端點的請求用 gzip 壓縮**：每一步都要重送整段對話（2026-11-26 在 S24 量到一個排程 Bot 每次約 235k tokens，行動數據上傳 43.7 MB／1 h 48 min，電量 84% 花在行動網路）。所以 `src/net/gzip.ts` 對每個網址先送兩個未知模型名稱的小請求（一個壓縮、一個不壓縮），兩個回的錯誤都提到這個名稱且狀態碼相同，才算這個端點讀得懂 gzip，之後才壓縮；讀不懂、或擋下 `Content-Encoding` 的端點照舊不壓縮。這個判斷只存在記憶體裡，因為同一個位址上的閘道可能換版本；app 重開後再問一次。CLIProxyAPI 8.1.3 讀得懂，文字約壓到 1/3（2026-11-26 實測）。
 - **電腦說了算**：電腦握住斷線的 session 15 分鐘（`host/held.go` 的 `holdFor`），或輸出超過 8 MB 才放手；手機接回時電腦若已放手，會回 `no such session`，手機照實告訴使用者，不靜靜結束。
 - **手機送到電腦的指令，電腦都做完**：`HostCommands.exec` 一律帶 session（`/exec?session=…`），電腦把指令握在 `held.go` 裡。斷線時指令照跑，手機接回後拿到後續的輸出和結束碼。沒有 session 的 `/exec` 一斷線就殺掉整個 process group：交辦給 agent 的「貼上 → Enter」會停在貼上，電腦畫面的一串步驟會停在一半，模型看到失敗再做一次就重複了（2026-11-10 在 Mac 上用真的 Rex、pi 和 TextEdit 量到）。只有 pi-env 的 session 帶 heartbeat，因為那是寫進 stdin 的，一般指令和電腦上的 MCP 讀到會出錯。
 - **還沒處理的**：手機上的 MCP 工具呼叫和一般網路工具（天氣、搜尋）斷線就失敗，不重試。指令剛結束、電腦以為手機還連著時斷線，電腦已經放手，手機接回會拿不到結束碼；`tell_agent` 和 `answer_agent` 這時說「不確定有沒有送到，先 `read_agent`」。
@@ -93,7 +93,7 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 - `pi-mobile-base/log` 除了寫 console，還留最近 2000 行在記憶體（含時間、已遮蔽 token 樣式的字串）。Android 上每行也交給原生端追加到 `device.log`（`DeviceLog`，上限 1 MB），所以頁面卡死或渲染程序被重開時，之前的紀錄還在；看門狗重開時也會寫一筆。工具開始和結束各記一行，卡住時看得出在哪個工具。設定頁最下面「分享診斷記錄」把它存成 `.jsonl` 走分享表。正式版關閉 WebView 偵錯，這是正式版唯一拿得到 JS 端證據的路。主執行緒每 250 ms 心跳一次，前景時間隔超過 500 ms 記一筆 `ui.stall`；頁面在背景被 Chromium 凍結的那一段不算。
 
 **Runtime 的生命週期**
-- 改設定先問 `AgentRuntime.apply(next)`。runtime 邊跑邊讀的設定（預設模型、思考程度、壓縮門檻、電腦清單、配對金鑰、預設電腦）就地生效：沒變的電腦連線留著，進行中的回合不受影響；壓縮門檻換掉的是 harness 每次請求時讀的 `models`。其他設定（供應商與金鑰、雲端憑證、GitHub token、行事曆範圍）在開 harness 時就裝進了 extension，`apply` 回 `needs_restart`，`src/app/session.ts` 才關掉整個 `AgentRuntime` 再開一個新的；這會停下正在跑的工作（2026-10-26 在 S24 重現：改壓縮門檻時容器裡的指令回 `Tool bash was interrupted`）。`close()` 先關 harness，再關 MCP 和電腦連線；前一步失敗也照樣關後面的。
+- 改設定先問 `AgentRuntime.apply(next)`。runtime 邊跑邊讀的設定（預設模型、思考程度、壓縮門檻、電腦清單、配對金鑰、預設電腦、搜尋引擎）就地生效：沒變的電腦連線留著，進行中的回合不受影響；壓縮門檻換掉的是 harness 每次請求時讀的 `models`。其他設定（供應商與金鑰、雲端憑證、GitHub token、行事曆範圍）在開 harness 時就裝進了 extension，`apply` 回 `needs_restart`，`src/app/session.ts` 才關掉整個 `AgentRuntime` 再開一個新的；這會停下正在跑的工作（2026-10-26 在 S24 重現：改壓縮門檻時容器裡的指令回 `Tool bash was interrupted`）。`close()` 先關 harness，再關 MCP 和電腦連線；前一步失敗也照樣關後面的。
 - MCP 的每條連線有一個 generation：重新連線、登出、關閉都會讓它加一，舊的連線不管在哪一步完成，都只關掉自己，不改狀態、不安裝工具。關閉後的連線不會再被 `refresh` 或登入的回呼打開。新增和移除服務排成一列；移除中的服務已經不在清單上，不能再開給 Bot。
 - **第三方網頁不和 pi 同一個渲染程序**：同一個程序裡、同一個 profile 的 WebView 共用一個渲染程序和它的主執行緒，網頁的 JS 空轉，pi 就一起停擺（2026-11-05 在 S24 上卡了 54 分鐘，見 [research/webview-hang.md](research/webview-hang.md)）。WebView 只能由 `WebPages.create(context, profile)` 建立：`web_fetch` 的 `Page.check`、`Page.render` 用 profile `web-pages`，每個 Bot 的瀏覽器用 `bot-<id>`，各有自己的渲染程序，空轉時 pi 不受影響。頁面不回應時由 `terminate()` 結束渲染程序，光銷毀 WebView 停不了空轉。Bot 的分頁 20 秒沒回應時，它的分頁全部關掉，也不再還原。iOS 上同一條規則是 `WebPages.swift`：WKWebView 本來就不和 pi 同一個 process，分開的是 cookie 和網站資料（每個 Bot 一個 `WKWebsiteDataStore`），卡死時只關那個分頁（[design/browser.md](design/browser.md)〈iOS〉）。
 - **看門狗**：頁面在前面或有回合在跑時，`RendererWatchdog` 每 10 秒問一次 pi 的頁面，30 秒沒回就結束渲染程序。`onRenderProcessGone` 這時重建 Activity，回合靠 `harness.resume()` 接著跑。沒有在跑時交給系統，和以前一樣結束 App。
@@ -113,13 +113,13 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 - 鬧鐘觸發後的短暫豁免期內才能啟動前景服務，所以 `TriggerReceiver` 一收到就先啟動服務。
 - 返回鍵用 `@capacitor/app` 的 backButton 事件，不用瀏覽器 history：Chromium 會跳過頁面自己推的 history。UI 不直接聽它：`capacitorUi`（`src/app/capacitor.ts`）聽，再問 UI 有沒有哪一層接手（下面的 `UiPlatform`）。
 
-**效能（S24，`test/device/jank.sh`；2026-10 起用 `test/perf/run.ts`，見 development.md）**
-- 對話的每一則訊息都 memo：Chat 每個按鍵、每個串流 token 都會重繪，全部重算 Markdown 時打字每鍵要 30–40 ms。
-- `EntryView` 的 memo 只比對這則訊息自己的工具呼叫狀態，不比對整個 `calls`：送出和回答完成時對話紀錄會變，`calls` 每次都是新的 Map，原本會讓每一則訊息重新解析 Markdown，一次約 230 ms。
-- 串流中只解析正在寫的段落（以程式碼區塊外的空行切開），已完成的段落 memo；每幀全文解析會掉 3% 的幀。文字一陣一陣到（約 150 ms 一批），`useSmoothText` 每幀補一點，在一批的間隔內追上。串流的字不做淡入：每個字一個 `<span>` 加 opacity 動畫，在 120 Hz 下串流時有 61% 的幀超時，拿掉後 9%。
-- 頂欄、輸入框、佇列和「最新」按鈕都是實色，不用 `backdrop-filter`：底下的文字每動一幀，模糊就要在 GPU 上重算一次。串流中來回捲，超時的幀 19% → 12%。
-- 對話的頂欄是兩顆浮在對話上的膠囊，底色 82% 不透明、不模糊。試過毛玻璃（iOS 26 的樣子）：串流中來回捲，超時的幀 11.8% → 18.5%（blur 16px）、19.8%（6px），模糊多強都一樣貴；只用半透明是 14.2%。
-- Mermaid 圖：inline SVG、SVG `<img>`、畫一次的 PNG 都只掉 0–2 幀（每次約 260 幀），跟藏起來一樣，所以用最簡單的 inline。
+**效能（S24，`test/device/jank.sh`；2026-10 起用 `test/perf/run.ts`，見 [development.md](development.md)）**
+- 對話的每一則訊息都 memo：Chat 每個按鍵、每個串流 token 都會重繪，全部重算 Markdown 時打字每鍵要 30–40 ms（2026-10-23）。
+- `EntryView` 的 memo 只比對這則訊息自己的工具呼叫狀態，不比對整個 `calls`：送出和回答完成時對話紀錄會變，`calls` 每次都是新的 Map，原本會讓每一則訊息重新解析 Markdown，一次約 230 ms（2026-10-24）。
+- 串流中只解析正在寫的段落（以程式碼區塊外的空行切開），已完成的段落 memo；每幀全文解析會掉 3% 的幀。文字一陣一陣到（約 150 ms 一批），`useSmoothText` 每幀補一點，在一批的間隔內追上。串流的字不做淡入：每個字一個 `<span>` 加 opacity 動畫，在 120 Hz 下串流時有 61% 的幀超時，拿掉後 9%（2026-10-24）。
+- 頂欄、輸入框、佇列和「最新」按鈕都是實色，不用 `backdrop-filter`：底下的文字每動一幀，模糊就要在 GPU 上重算一次。串流中來回捲，超時的幀 19% → 12%（2026-10-24）。
+- 對話的頂欄是兩顆浮在對話上的膠囊，底色 82% 不透明、不模糊。試過毛玻璃（iOS 26 的樣子）：串流中來回捲，超時的幀 11.8% → 18.5%（blur 16px）、19.8%（6px），模糊多強都一樣貴；只用半透明是 14.2%（2026-11-03）。
+- Mermaid 圖：inline SVG、SVG `<img>`、畫一次的 PNG 都只掉 0–2 幀（每次約 260 幀，2026-10-23），跟藏起來一樣，所以用最簡單的 inline。
 - Mermaid 用 pele 畫（beautiful-mermaid 的 chunk 是它的兩倍）：它照容器寬度排版（`maxWidth`），橫的流程圖改成直的、圖表縮到螢幕寬，字不會變小，所以要掛上去量到寬度才畫。它跟 Mermaid 一樣嚴格，中文標籤沒加引號的 xychart 會畫不出來，系統提示要模型加引號。
 
 **原生外掛自己寫，不用現成的**（2026-11-03 盤點；「未查證」是憑既有知識判斷，換之前要先查）
@@ -142,7 +142,7 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 - **斷線續傳與儲存**：`chord` 的 `keepConnected` 只重連不補送且常數寫死，對不齊 `host/protocol.json`；`pi-durable` 的 `IndexedDbStorage` 不重試 WebKit 暫停中止的交易（留 `surviveSuspension`），文件也只存 JSON（附件 `Blob` 留 `src/idb.ts`）。
 
 **外部服務**
-- **模型寫進回答的 `<thinking>` 不送回去**：Claude 偶爾把 `<thinking>…</thinking>` 寫進看得見的回答（模擬器上 88 則回答有 1 則）；這段字一旦留在對話紀錄裡，之後每次請求都被 Anthropic 以 `reasoning_extraction` 拒絕，整段對話卡死（2026-11-29 對 CLIProxyAPI 重現：兩條路都 3/3 被拒、拿掉標籤 0 次）。所以 runtime 交給 harness 的 models（`spokenHistory`，`src/agent/spoken.ts`）在每次請求前，把助手文字裡的這類標籤和零散的工具呼叫標記拿掉，一般回答和壓縮摘要都走這裡；已經卡住的對話下一次請求就恢復。畫面用同一條規則（`spokenBlocks`）把它藏起來。供應商擋下請求時（`refusal`、`incomplete.content_filter`），錯誤寫「模型的供應商擋下了這次請求」，有理由就接在後面（`src/net/network.ts`）。
+- **模型寫進回答的 `<thinking>` 不送回去**：Claude 偶爾把 `<thinking>…</thinking>` 寫進看得見的回答（2026-11-29 模擬器上 88 則回答有 1 則）；這段字一旦留在對話紀錄裡，之後每次請求都被 Anthropic 以 `reasoning_extraction` 拒絕，整段對話卡死（2026-11-29 對 CLIProxyAPI 重現：兩條路都 3/3 被拒、拿掉標籤 0 次）。所以 runtime 交給 harness 的 models（`spokenHistory`，`src/agent/spoken.ts`）在每次請求前，把助手文字裡的 `<thinking>`／`<thinking_mode>` 標籤和零散的工具呼叫標記拿掉，一般回答和壓縮摘要都走這裡；已經卡住的對話下一次請求就恢復。對話畫面則另在 `src/app/chat/Message.tsx` 以 `BROKEN_TEXT` 藏起已完成的 `<thinking_mode>` 與工具呼叫標記（不共用 `spokenText`，也不從畫面剝除內文裡的 `<thinking>`）。供應商擋下請求時（`refusal`、`incomplete.content_filter`），錯誤寫「模型的供應商擋下了這次請求」，有理由就接在後面（`src/net/network.ts`）。
 - 現在時間不放系統提示：pi-durable 每次請求都重算區段，變了就把整段再送一次，放分鐘會每一輪重送 preamble。`assistant.ts` 的 `beforeRequest` 在送出前，給每一則使用者訊息加上它自己的送出時間（只在這次請求，對話紀錄不變）；時間取自訊息的 timestamp，舊訊息每次都一樣，快取照常命中。模型不用再先呼叫 `device_info` 讀時間。
 - pi-durable 在請求超過 contextWindow 減掉保留量（預設 16k）時壓縮。把使用者的門檻加上保留量回報成 window，就會在門檻壓縮，而不是接近模型上限才壓。
 - Cloudflare 每次 refresh 都換新的 refresh token、作廢舊的，Microsoft 有時也會；新的要在下一次 refresh 之前寫回 Keystore。
@@ -150,7 +150,7 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 - Nominatim 的使用規範要求 app 表明身分；WebView 不能設 User-Agent，所以走原生 HTTP。
 - 原生 HTTP 不受 WebView 的 CORS 限制：沒有 CORS 標頭的 API（ChatGPT 登入後的 OpenAI）走 `StreamFetchPlugin`，因為 CapacitorHttp 會把串流回應整個收完才交出來。
 - 通話紀錄和簡訊的權限 Google Play 只給預設電話和簡訊 app；pi 是自己安裝的，在這裡是一般的執行時權限。
-- **CLI Proxy API Server 走它的官方路線**（`src/agent/providers/cliproxyapi/adapter.ts`）：一般的路線每次請求都把整段對話上傳（235k token 的 Bot 約 1 MB，2026-11-26 量到 pi 的耗電 84% 是行動網路在上傳）。CLIProxyAPI 官方的 pi 擴充把所有模型（Claude 也是）送到 `{root}/backend-api/` 的 codex Responses WebSocket，同一條連線上的下一次請求只送 `previous_response_id` 和新的輸入（Mac 上量到：約 6.8 KB 的請求，第二次 393 B）。自訂端點的第一次請求照舊走一般路線，同時在背景檢查一次：`GET /` 回 `CLI Proxy API Server`，再用這個模型在一條連線上打兩次很小的請求，第二次只送 delta，答得出第一次的暗號才算過（擋掉默默丟掉 `previous_response_id`、沒有歷史就回答的 gateway）。結果記在記憶體，每個端點和金鑰一份，App 重開再檢查。官方路線在出字前失敗，就用一般路線重答這一次，並忘掉結果、下次再檢查。WebView 的 WebSocket 不能帶標頭，所以金鑰放在 `?key=`（CLIProxyAPI 收 `key` 和 `auth_token`）；pi-ai 的 codex 模組在 build 時改兩處（`vite-plugins/pi-ai-codex.ts`）。pi-ai 在連線閒置 5 分鐘後關掉它，所以隔一小時的排程每次都從整段開始，只有同一次執行裡的工具迴圈和 5 分鐘內的對話省到。
+- **CLI Proxy API Server 走它的官方路線**（`src/agent/providers/cliproxyapi/adapter.ts`）：一般的路線每次請求都把整段對話上傳（235k token 的 Bot 約 1 MB，2026-11-26 量到 pi 的耗電 84% 是行動網路在上傳）。CLIProxyAPI 官方的 pi 擴充把所有模型（Claude 也是）送到 `{root}/backend-api/` 的 codex Responses WebSocket，同一條連線上的下一次請求只送 `previous_response_id` 和新的輸入（2026-11-26 在 Mac 上量到：約 6.8 KB 的請求，第二次 393 B）。自訂端點的第一次請求照舊走一般路線，同時在背景檢查一次：`GET /` 回 `CLI Proxy API Server`，再用這個模型在一條連線上打兩次很小的請求，第二次只送 delta，答得出第一次的暗號才算過（擋掉默默丟掉 `previous_response_id`、沒有歷史就回答的 gateway）。結果記在記憶體，每個端點和金鑰一份，App 重開再檢查。官方路線在出字前失敗，就用一般路線重答這一次，並忘掉結果、下次再檢查。WebView 的 WebSocket 不能帶標頭，所以金鑰放在 `?key=`（CLIProxyAPI 收 `key` 和 `auth_token`）；pi-ai 的 codex 模組在 build 時改兩處（`vite-plugins/pi-ai-codex.ts`）。pi-ai 在連線閒置 5 分鐘後關掉它，所以隔一小時的排程每次都從整段開始，只有同一次執行裡的工具迴圈和 5 分鐘內的對話省到。
 
 **電腦（macOS）**
 - `screencapture` 取圖（macOS 15 起 CoreGraphics 的擷取已移除），Quartz 事件送滑鼠和鍵盤。
@@ -175,8 +175,8 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 **為什麼？** 改一個功能時，只需要讀它自己的資料夾和它下面的層；加功能不會動到核心和基礎。
 
 - 外殼的 `src/runtime/` 是組裝：`catalog.ts` 是內建工具的唯一清單，`runtime.ts` 是 `AgentRuntime`。
-- 核心的 `src/agent/` 只放每個功能都可能用到的東西：怎麼定義工具（`tools/common.ts`）、Bot 和工具組、問使用者和要權限、模型、Bot 在哪裡工作（手機資料夾、sandbox）。
-- 功能資料夾裡，工具叫 `tool.ts`，原生 contract 叫 `plugin.ts`（一個功能有兩個 contract 時用各自的名字）。功能在設定頁的區塊也在這裡（`calendar/CalendarGroup.tsx`、`clouds/AccountsPage.tsx`、`mcp/McpGroup.tsx`），它拿到的是自己的把手（`McpHub`、`Memories`、`TriggerRuns`），不是整個 `AgentRuntime`；`src/app/settings/Settings.tsx` 只留目錄、換頁，和橫跨好幾個功能的區塊。
+- 核心的 `src/agent/` 只放每個功能都可能用到的東西：怎麼定義工具（`src/agent/tools/common.ts`）、Bot 和工具組、問使用者和要權限、模型、Bot 在哪裡工作（手機資料夾、sandbox）。
+- 功能資料夾裡，工具叫 `tool.ts`，原生 contract 叫 `plugin.ts`（一個功能有兩個 contract 時用各自的名字）。功能在設定頁的區塊也在這裡（`src/calendar/CalendarGroup.tsx`、`src/clouds/AccountsPage.tsx`、`src/mcp/McpGroup.tsx`），它拿到的是自己的把手（`McpHub`、`Memories`、`TriggerRuns`），不是整個 `AgentRuntime`；`src/app/settings/Settings.tsx` 只留目錄、換頁，和橫跨好幾個功能的區塊。
 - 外殼和功能都用的小元件（按鈕、列、對話框、markdown）在 `packages/pi-mobile-ui`，從它的公開入口引入（`pi-mobile-ui/elements`、`/shell`、`/message`、`/store`、`/platform`、`/gesture`）。
 - `src/app/` 是外殼：最外層放排版、session、側欄和平台接線，底下四區各管一塊畫面：`chat/`（對話、訊息、輸入框）、`bots/`（Bot 列表和面板）、`settings/`（設定目錄、模型供應商、電腦）、`files/`（資料夾和檔案檢視）。
 - 樣式跟著元件走：有畫面的資料夾有一個同名的樣式檔（`src/browser/browser.css`、`src/app/chat/chat.css`）。顏色和間距（`tokens.css`）、元素的預設（`base.css`）、好幾個資料夾共用的樣式（`looks.css`）和字型（`fonts.ts`）在 `packages/pi-mobile-ui/src/styles/`；`src/app/styles.css` 只留外殼自己的樣式。`src/app/index.css` 先引入 package 的樣式入口，再依層的順序引入其他樣式檔（`.pi/skills/css/SKILL.md` § 0）。
@@ -185,7 +185,7 @@ Sandbox 裡設了 `NODE_USE_ENV_PROXY=1`：Node 26 內建的 `fetch` 預設不�
 
 還沒做的有兩件：
 - 功能之間互相 import 還沒有規則（排程是事項、背景工作、電腦上的 agent 的樞紐）。
-- 設定（`settings.ts`）認得每個功能的設定形狀，所以日曆的存取設定（`agent/calendar-access.ts`）還留在核心。
+- 設定（`src/settings.ts`）認得每個功能的設定形狀，所以日曆的存取設定（`src/agent/calendar-access.ts`）還留在核心。
 
 ### 自訂端點的轉接（adapter）
 
