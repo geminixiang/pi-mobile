@@ -6,7 +6,7 @@
 
 App 啟動時讀 Capacitor 的 `PluginHeaders`，知道每個原生 plugin 實作了哪些方法（`src/plugins/define.ts`），結果是 `Platform.native`：`has(plugin)` 看 plugin 在不在，`implements(method)` 看方法有沒有實作。每個工具在 `defineAppTool` 寫它要的方法（`needs`），少了方法的工具不安裝，工具全都裝不了的工具組面板也不列；設定頁的分頁、首頁的建議、附加選單看 `has`。介面規範見 [tools.md](../tools.md)〈原生 plugin〉。
 
-- Android：20 個都有，跟以前一樣。
+- Android：23 個原生外掛合約都有（上架版不含開源版專屬的 `AgentScreen`，詳見 `test/plugins.snapshot.json`）。
 - 瀏覽器：一個都沒有，等於以前的「只在手機上」清單。
 - iOS：實作一個 plugin 的部分方法，只用到那些方法的工具就出現，不用改其他地方（`test/plugins-node.ts` 記下 iOS 實作了哪些方法）。
 

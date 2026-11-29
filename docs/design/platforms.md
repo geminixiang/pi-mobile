@@ -1,9 +1,10 @@
 # 各平台能做到什麼
 
-狀態：2026-10-24 整理。pi mobile 主打隨身帶著走的 AI agent，所以**只做 Android 和 iOS，外殼繼續用 Capacitor**。桌面三欄留著參考，現在不做。這張表用來在寫 Android 功能時，順便知道它在 iOS 會落在哪一格。
+狀態：2026-10-24 初版整理；iOS 已實作 80 個原生方法（見 `test/plugins.snapshot.json` 與下方〈iOS 設計決定與實機怪癖〉），公開 TestFlight 已上線。pi mobile 主打隨身帶著走的 AI agent，所以**只做 Android 和 iOS，外殼繼續用 Capacitor**。桌面三欄留著參考，現在不做。
 
 - **Android** 一欄是現況。
-- **其他欄**是依照 [research/platforms.md](../research/platforms.md) 查到的官方文件填的，來源都在那裡，但都還沒在真的裝置上試過。要做某個平台時，先驗證那一欄。
+- **iOS** 一欄的詳細實作以 `test/plugins.snapshot.json` 為準（下表保留 2026-10-24 規劃時各系統的 API 可行性對照，iOS 實機狀況見文末）。
+- **macOS／Windows／Linux** 三欄是依照 [research/platforms.md](../research/platforms.md) 查到的官方文件填的，都還沒在真的裝置上試過。要做某個平台時，先驗證那一欄。
 
 | 記號 | 意思 |
 |---|---|
@@ -143,6 +144,6 @@ iOS 已實作的原生方法以 `test/plugins.snapshot.json` 與 `ios/App/App/` 
 
 ## 寫 Android 功能時
 
-- **地基**（第 1 節）：新的原生能力如果 iOS 也需要，介面放在 `Platform`（`src/agent/platform.ts`），不要在功能程式裡直接 `registerPlugin`。現在直接呼叫的有 35 個檔案，之後要慢慢收進去。Plugin 的 JS 介面寫成 iOS 也實作得出來的樣子，不要讓 Android 才有的概念（intent、package 名稱、content URI）出現在介面上。
+- **地基**（第 1 節）：新的原生能力一律透過 `definePlugin`（`src/plugins/define.ts`）宣告合約，不再在功能程式裡直接呼叫 `registerPlugin`（`test/code-rules.ts` 強制）；跨層共用的動作放在 `Platform`（`src/agent/platform.ts`）。Plugin 的 JS 介面寫成 iOS 也實作得出來的樣子，不要讓 Android 才有的概念（intent、package 名稱、content URI）出現在介面上。
 - **工具**：新工具在第 2 節加一列，填上 iOS 那一格。只有 Android 做得到的也沒關係：iOS 沒有那個 plugin，啟動時檢查完就不會安裝這個工具（[capabilities.md](capabilities.md)）。
-- **寫死 Android 的地方**：給模型的提示（`triggers.ts`、`apps.ts`、`common.ts`），以及 `web.ts` 的 User-Agent。新寫的提示說「這支裝置」就好，不要寫「Android」。
+- **寫死 Android 的地方**：留意給模型的提示，以及 `src/web/tool.ts` 的 User-Agent。新寫的提示說「這支裝置」就好，不要寫「Android」。

@@ -1,6 +1,6 @@
 # 斷線重接協定：狀態與模型
 
-手機和電腦之間每條「保留的 session」（`/env`、帶 `session=` 的 `/exec`）走同一個重接協定，見 [computer-host.md](computer-host.md) § 保留的 session。這份文件寫兩件程式碼說不清的事：兩邊各自的連線狀態長什麼樣，以及怎麼確認協定本身對。
+手機和電腦之間每條「保留的 session」（`/env`、帶 `session=` 的 `/exec`）走同一個重接協定，見 [computer-host.md](computer-host.md)（`pi-mobile serve` 一節的保留 session 說明）。這份文件寫兩件程式碼說不清的事：兩邊各自的連線狀態長什麼樣，以及怎麼確認協定本身對。
 
 ## 協定
 
