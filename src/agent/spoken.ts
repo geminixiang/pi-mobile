@@ -1,11 +1,20 @@
 import type { AssistantMessage, Context, Message, Models } from "@earendil-works/pi-ai";
 
 const THOUGHT = /<(thinking|thinking_mode)>[\s\S]*?<\/\1>\s*/g;
+const THOUGHT_OPENINGS = ["<thinking>", "<thinking_mode>"];
 const CALL_MARKUP = /^\s*(<invoke name=|<function_calls>)/;
+const CALL_CLOSER = "</invoke>";
 
 export function spokenText(text: string): string {
 	const said = text.replace(THOUGHT, "");
-	return CALL_MARKUP.test(said) ? "" : said;
+	return isCallMarkup(said) || opensThought(said) ? "" : said;
+}
+
+const isCallMarkup = (said: string) => CALL_MARKUP.test(said) || said.trim() === CALL_CLOSER;
+
+function opensThought(said: string): boolean {
+	const [firstLine = ""] = said.trimStart().split("\n");
+	return THOUGHT_OPENINGS.some((tag) => firstLine.trimEnd().endsWith(tag));
 }
 
 function spoken(message: Message): Message {

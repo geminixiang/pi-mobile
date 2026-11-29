@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { fauxAssistantMessage, type TranscriptContext } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxText, fauxToolCall, type TranscriptContext } from "@earendil-works/pi-ai";
 import { spokenText } from "../../src/agent/spoken.ts";
-import { openRuntime, turn } from "./fixtures.ts";
+import { LEAKS, openRuntime, turn } from "./fixtures.ts";
 import type { Check } from "./setup.ts";
 
 const LEAKED = "<thinking>Output was done-after-silence.</thinking>跑完了，輸出是 done-after-silence";
@@ -44,6 +44,39 @@ export const checks: Check[] = [
 			assert.equal(spokenText("<function_calls>\n<invoke>"), "");
 			assert.equal(spokenText("用 `<thinking>` 標籤包起來的文字"), "用 `<thinking>` 標籤包起來的文字");
 			assert.equal(spokenText("普通的回答"), "普通的回答");
+		},
+	],
+	[
+		"a thinking tag the model opened and never closed takes its text block with it, a stray call closer goes, and a closed one loses only the thinking",
+		async () => {
+			for (const leak of ["unclosedThinkingMode", "unclosedThinking", "glyphThenUnclosed", "bareOpening", "strayCloser", "callAsText"] as const) assert.equal(spokenText(LEAKS[leak]), "", leak);
+			assert.equal(spokenText(LEAKS.closedThinking), "好，我先把 repo clone 下來看看。");
+			assert.equal(spokenText(LEAKS.closedThinkingMode), "好，我先把 repo 抓下來看看（約 1–2 分鐘）。");
+			for (const kept of ["標籤寫成 <thinking> 就會被當成思考", "第一行\n<thinking> 這個標籤後面還有字", "結尾的標籤是 </invoke>，前面要有開頭"]) assert.equal(spokenText(kept), kept);
+		},
+	],
+	[
+		"an unclosed thinking tag is not sent back to the model, and the tool call beside it still is",
+		async () => {
+			const { runtime } = await openRuntime();
+			try {
+				const [bot] = await runtime.bots();
+				assert(bot);
+				await turn(runtime, bot.id, [fauxAssistantMessage([fauxText(LEAKS.unclosedThinkingMode), fauxToolCall("update_memory", { scope: "bot", new_text: "- fixture" })], { stopReason: "toolUse" }), fauxAssistantMessage("好")], "第一句");
+				let answers: string[] = [];
+				let calls: string[] = [];
+				await turn(runtime, bot.id, [
+					(context: TranscriptContext) => {
+						answers = answersIn(context);
+						calls = context.messages.flatMap((message) => (message.role === "assistant" ? message.content.flatMap((part) => (part.type === "toolCall" ? [part.name] : [])) : []));
+						return fauxAssistantMessage("好");
+					},
+				], "第二句");
+				assert(answers.every((text) => !text.includes("<thinking_mode>")), `the unclosed tag was sent back: ${JSON.stringify(answers)}`);
+				assert.deepEqual(calls, ["update_memory"], "the tool call beside the leak is still in the history");
+			} finally {
+				await runtime.close();
+			}
 		},
 	],
 ];

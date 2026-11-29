@@ -2,6 +2,7 @@ import { contentText, type ImageContent, type Message, type TextContent, type Th
 import type { EntryRecord, LiveState } from "@earendil-works/pi-durable";
 import { isCodeNote } from "./codes.ts";
 import { inViewPath } from "./in-view.ts";
+import { spokenText } from "./spoken.ts";
 
 export const ATTACHMENT_TAG = /^<attachment ([^>]*)>/;
 
@@ -29,6 +30,10 @@ export const isWrite = (call: ToolCall) => (call.name === "write" || call.name =
 
 export function entryText(entry: EntryRecord): string {
 	return contentText(withoutAttachments(blocks(message(entry)?.content)));
+}
+
+export function spokenEntryText(entry: EntryRecord): string {
+	return contentText(withoutAttachments(blocks(message(entry)?.content)).map((block) => (block.type === "text" ? { ...block, text: spokenText(block.text) } : block)));
 }
 
 export function retrying(generation: LiveState["generation"]): boolean {

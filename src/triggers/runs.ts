@@ -8,9 +8,9 @@ import { DAY, MINUTE, startOfToday } from "pi-mobile-base/time";
 import { isWatch } from "./watch.ts";
 import { check, oneOf, valueOrThrow } from "../parse.ts";
 import { messageOf, orLogged } from "pi-mobile-base/promise";
-import { entryText, toolCalls } from "../agent/entries.ts";
+import { spokenEntryText, toolCalls } from "../agent/entries.ts";
 import { ASK_USER, AskArgs } from "../interaction/tool.ts";
-import { answerOf } from "../interaction/replies.ts";
+import { splitReplies } from "../interaction/replies.ts";
 import type { Judge } from "../agent/judge.ts";
 import { DEFAULT_GUARDS, GUARD_IDS, type GuardId, screen, screeningQuestions } from "../agent/guards.ts";
 import { log } from "pi-mobile-base/log";
@@ -514,8 +514,8 @@ export function finalWord(entries: readonly EntryRecord[]): FinalWord {
 	const asked = last && toolCalls(last).find((call) => call.name === ASK_USER);
 	const question = asked ? check(AskArgs, asked.arguments, ASK_USER) : undefined;
 	if (question?.ok) return { headline: question.value.question, text: question.value.options.join("、"), asking: true };
-	const answer = entries.findLast((entry) => entry.kind === "pi.assistant" && entryText(entry).trim() !== "");
-	const [headline = "跑完了，沒有留下文字", ...detail] = answer ? plain(answerOf(answer).text).split("\n") : [];
+	const answer = entries.findLast((entry) => entry.kind === "pi.assistant" && spokenEntryText(entry).trim() !== "");
+	const [headline = "跑完了，沒有留下文字", ...detail] = answer ? plain(splitReplies(spokenEntryText(answer)).text).split("\n") : [];
 	return { headline, text: detail.join("\n"), asking: false };
 }
 

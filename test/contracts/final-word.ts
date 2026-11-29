@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import { finalWord } from "../../src/triggers/runs.ts";
+import { LEAKS } from "./fixtures.ts";
 import type { Check } from "./setup.ts";
 
 const assistant = (content: unknown): EntryRecord => JSON.parse(JSON.stringify({ kind: "pi.assistant", model: [{ role: "assistant", content }] }));
@@ -16,6 +17,15 @@ export const checks: Check[] = [
 			const asked = assistant([{ type: "toolCall", id: "2", name: "ask_user", arguments: { question: "要幫你盯價格嗎？", options: ["每週查一次", "先不用"] } }]);
 			assert.deepEqual(finalWord([assistant([text("查好了")]), asked]), { headline: "要幫你盯價格嗎？", text: "每週查一次、先不用", asking: true });
 			assert.deepEqual(finalWord([]), { headline: "跑完了，沒有留下文字", text: "", asking: false });
+		},
+	],
+	[
+		"a run's report never shows what the model leaked: a call written as text is not an answer, and leaked thinking leaves the words after it",
+		async () => {
+			assert.deepEqual(finalWord([assistant([text(LEAKS.callAsText)])]), { headline: "跑完了，沒有留下文字", text: "", asking: false });
+			assert.deepEqual(finalWord([assistant([text("查好了")]), assistant([text(LEAKS.callAsText)])]), { headline: "查好了", text: "", asking: false });
+			assert.deepEqual(finalWord([assistant([text(LEAKS.closedThinking)])]), { headline: "好，我先把 repo clone 下來看看。", text: "", asking: false });
+			assert.deepEqual(finalWord([assistant([text(LEAKS.unclosedThinkingMode), text("明天 **10 點**開會")])]), { headline: "明天 10 點開會", text: "", asking: false });
 		},
 	],
 ];

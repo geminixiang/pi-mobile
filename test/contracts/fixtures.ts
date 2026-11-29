@@ -7,6 +7,20 @@ import type { Traffic } from "../../src/net/traffic.ts";
 
 export const context = BACKGROUND_CONTEXT;
 
+// why: replies claude-opus-5-5 really gave through CLIProxyAPI on 2026-11-29, verbatim: the first from the S24, the rest from 906 replays of its request on the Mac
+export const LEAKS = {
+	callAsText:
+		'<invoke name="mcp__tobacco_squirrel__elder_bash">\n<parameter name="command">apk add -q git go >/dev/null 2>&1; git clone -q https://github.com/geminixiang/tiny-agent repo 2>&1|tail -2; cd repo && git checkout -q 32afee6 && go version && go test ./... 2>&1 | tail -60</parameter>\n<parameter name="label">clone 並跑測試</parameter>\n</invoke>',
+	strayCloser: "</invoke>",
+	unclosedThinkingMode: "<thinking_mode>\nNo go on phone. bash has no go. Can clone and inspect. Let me say a line and try.我先把 repo 拉下來看看（約 1–2 分鐘）。",
+	unclosedThinking: "<thinking>\nThe phone has no Go. bash has no go. Let me check quickly.我先確認手機上有沒有 Go，再看 repo。",
+	glyphThenUnclosed:
+		'鍶<thinking_mode>\nThe user wants me to clone the repo, check why go test fails on this phone. Note: bash has no go. "bash runs built-in commands only ... no python or other programs". So go test can\'t run here. Hmm, "在這支手機上跑 go test ./... 會失敗" — maybe they mean go isn\'t available? Let me clone and inspect. Say a line first.我先把 repo 抓下來看看，大概要幾分鐘。',
+	bareOpening: "<thinking>",
+	closedThinking: "<thinking>No go on phone. Clone and inspect.</thinking>好，我先把 repo clone 下來看看。",
+	closedThinkingMode: "<thinking_mode>\nNo go on this phone. Clone and inspect.\n</thinking_mode>好，我先把 repo 抓下來看看（約 1–2 分鐘）。",
+} as const;
+
 export function nextChange(traffic: Traffic): Promise<void> {
 	return new Promise((resolve) => {
 		const stop = traffic.onChange(() => {
