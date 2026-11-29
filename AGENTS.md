@@ -2,7 +2,7 @@
 
 Android app (Capacitor + React) running a pi-durable agent on the phone. See docs/architecture.md for the layout of the code.
 
-- `npm run check` (tsc, Stylelint, no-comments, code rules, tool interface, contracts, just-bash patches) must pass before a commit.
+- `npm run check` must pass before a commit.
 - Before changing CSS, animations, or overlays, read `.pi/skills/css/SKILL.md`. No `!important`.
 - Before designing or changing a screen, read `DESIGN.md`: the design language taken from the left drawer.
 - Every screen and part has one official name, and the component that renders it, in `docs/feature-map.md`: use that name with the user, in docs, and in commits; a new or renamed screen updates the map in the same change.
@@ -23,7 +23,6 @@ Android app (Capacitor + React) running a pi-durable agent on the phone. See doc
 - Few regular expressions: reach for string methods (`startsWith`, `includes`, `split`, `slice`) or a real parser first. A regex is for a genuine pattern, kept short and held in a named constant; a long or stacked one is a sign the input wants parsing.
 - Names are complete but not wordy: one precise word (`save`, not `saveFileToDiskAndNotify`), with types and placement carrying the rest.
 - Code is grouped by feature: one folder holds a feature's UI, styles, logic, plugin and tool (`src/browser/`). New features start that way; an existing feature moves into its folder when it is refactored.
-- Android code is Kotlin: no Java file in `android/app/src/main/`.
 - Models to read like: the pi packages (`@earendil-works/*`), the Go standard library, and type-driven Elm/Rust code.
 - Store a value once: what can be computed from state, props, or a store is computed where it is used, not kept in its own `useState`, ref, or field (keep the selected id, derive the selected item from the list).
 - General first: pi is open source, so every phone (any brand, language, OS version) gets the same experience. The agent finds out the user's environment itself: installed apps from the device, how an app works from its own notes. Never ship specifics about one app, site, phone or UI language; match structure or ids, not localized text. Test on two kinds of phone before calling it general.
@@ -86,6 +85,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | A bot's tools are its toolsets (`Bot.off`) and place projected onto tool names (`removedTools`), written only by `BotToolsets` | `test/contracts/where.ts`, `test/contracts/bots.ts`, `test/toolsets.ts`, `test/code-rules.ts` |
 | Which toolsets a bot on the phone or a computer gets, and which tools its prompt names, come from `where` in `toolsets.ts` (`isAt`, `removedTools`) | `test/contracts/computers.ts`, `test/contracts/where.ts` |
 | Every setting says whether it applies in place or restarts the runtime (`APPLY` in `runtime.ts`) | `tsc` |
+| Docs name only files that exist (backticked paths, relative links) | `test/doc-paths.ts` |
 | `docs/feature-map.md` names only components that exist where it says, and lists every component `App.tsx`, `Workbench.tsx` and `BotPanel.tsx` render and every settings page | `test/feature-map.ts` |
 | Every test file runs: contracts are found by `test/contracts/run.ts`, other test files are in the check script | `test/contracts/run.ts`, `test/registered.ts` |
 | Device and perf scripts call only members `AgentRuntime` has | `test/device-api.ts` |

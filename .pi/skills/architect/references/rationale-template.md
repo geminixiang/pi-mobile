@@ -14,7 +14,7 @@ Write first. The caller's view: two or three real call sites (a tool's `execute`
 
 ## 形狀
 
-Data structures first, then how data flows through the signatures. Which invariants the types encode, where validation lives (`src/agent/parse.ts` at the boundary), what the design deliberately does not do. Judge interface depth: what the public surface hides and why it is no larger.
+Data structures first, then how data flows through the signatures. Which invariants the types encode, where validation lives (`src/parse.ts` at the boundary), what the design deliberately does not do. Judge interface depth: what the public surface hides and why it is no larger.
 
 ## 候選與取捨
 
