@@ -58,6 +58,9 @@ def pinned = {
     checked(cache, "${pin.tag} (${pin.url})")
 }
 
+def githubHosts = new JsonSlurper().parse(new File(rootDir.parentFile, "sandbox/egress/github-hosts.json"))
+def githubSigning = githubHosts.hosts.collect { "${it.host}=${it.auth}" }.join(",")
+
 def wanted = findProperty("piLinux")
 def localDir = System.getenv("PI_LINUX_DIR")
 def enabled = wanted != null ? wanted.toString() == "true" : localDir != null
@@ -78,6 +81,7 @@ android {
     defaultConfig {
         buildConfigField "boolean", "LINUX", linux ? "true" : "false"
         buildConfigField "String", "PI_LINUX_REVISION", "\"${linux?.revision ?: ""}\""
+        buildConfigField "String", "GITHUB_SIGNING", "\"${githubSigning}\""
     }
     if (linux) {
         sourceSets.main.jniLibs.srcDirs += new File(linux.dir, "jniLibs")

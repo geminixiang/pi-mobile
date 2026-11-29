@@ -695,13 +695,13 @@ const mentioned = (text: string, name: string) => new RegExp(name.startsWith("."
 
 function githubHostsRule(): Finding[] {
 	return checkedFiles()
-		.filter((file) => file !== GITHUB_LIST && !file.startsWith("test/") && !file.endsWith(".md"))
+		.filter((file) => file !== GITHUB_LIST && !file.startsWith("test/") && !file.includes("/test/") && !file.endsWith(".md"))
 		.flatMap((file) =>
 			readFileSync(file, "utf8")
 				.split("\n")
 				.flatMap((text, index) => {
 					const named = GITHUB_NAMES.filter((name) => mentioned(text.replaceAll("\\.", "."), name));
-					return named.length < 2 ? [] : [{ file, line: index + 1, rule: `lists GitHub hosts (${named.join(", ")}): the one list is ${GITHUB_LIST}; read it (src/github-hosts.ts, credentials.py, the Android asset) instead` }];
+					return named.length < 2 ? [] : [{ file, line: index + 1, rule: `lists GitHub hosts (${named.join(", ")}): the one list is ${GITHUB_LIST}; read it (src/github-hosts.ts, credentials.py, BuildConfig.GITHUB_SIGNING) instead` }];
 				}),
 		);
 }
