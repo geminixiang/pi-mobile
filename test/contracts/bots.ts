@@ -6,7 +6,7 @@ import type { AgentRuntime, ConversationId } from "../../src/runtime/runtime.ts"
 import { BotIndex, freeAvatar } from "../../src/agent/bots.ts";
 import type { Host } from "../../src/computer/pairing.ts";
 import { TriggerRuns } from "../../src/triggers/runs.ts";
-import { keepOpen, openRuntime, turn } from "./fixtures.ts";
+import { context, keepOpen, openRuntime, turn } from "./fixtures.ts";
 import { browsers, type Check, faux, folders, logged, reports, settings, settle } from "./setup.ts";
 
 async function busyNow(runtime: AgentRuntime, id: ConversationId): Promise<boolean> {
@@ -126,6 +126,22 @@ export const checks: Check[] = [
 				assert.equal(busyAfter, false);
 				assert.equal((await runtime.memories.read({ kind: "bot", id: gone })).text, "");
 				assert.equal((await runtime.bots()).some((bot) => bot.id === gone), false);
+			} finally {
+				await runtime.close();
+			}
+		},
+	],
+	[
+		"a removed bot leaves none of the app's documents behind, only the conversation pi-durable keeps",
+		async () => {
+			const { runtime, storage } = await openRuntime();
+			try {
+				const gone = await runtime.createBot({ name: "tmp", job: "", avatar: "helper" });
+				const kept = async () => (await storage.scanDocuments({ scope: { kind: "conversation", conversationId: gone }, at: "current" }, 200, undefined, context)).items.map((doc) => doc.kind).filter((kind) => kind.startsWith("app."));
+				await turn(runtime, gone, [fauxAssistantMessage(fauxToolCall("update_memory", { scope: "bot", new_text: "- fixture" }), { stopReason: "toolUse" }), fauxAssistantMessage("done")], "a private note");
+				assert.deepEqual((await kept()).sort(), ["app.bot.memory", "app.outside"]);
+				await runtime.removeBot(gone);
+				assert.deepEqual(await kept(), []);
 			} finally {
 				await runtime.close();
 			}

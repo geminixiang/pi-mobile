@@ -580,6 +580,35 @@ function runtimeRule(): Finding[] {
 		});
 }
 
+const BOT_REMOVAL = "src/runtime/runtime.ts";
+
+function keptPerBot(node: Node): string | undefined {
+	if (node.type !== "VariableDeclarator" || !isNode(node.id) || typeof node.id.name !== "string" || !isNode(node.init) || node.init.type !== "CallExpression") return undefined;
+	const [definition]: unknown[] = Array.isArray(node.init.arguments) ? node.init.arguments : [];
+	if (!isNode(node.init.callee) || node.init.callee.name !== "defineDoc" || !isNode(definition) || !Array.isArray(definition.properties)) return undefined;
+	const perBot = definition.properties.some((property) => isNode(property) && isNode(property.key) && property.key.name === "scope" && isNode(property.value) && property.value.value === "conversation");
+	return perBot ? node.id.name : undefined;
+}
+
+function botDocRule(): Finding[] {
+	const removal = readFileSync(BOT_REMOVAL, "utf8");
+	return checkedFiles()
+		.filter((file) => inSource(file) && SCRIPT_FILE.test(file))
+		.flatMap((file) => {
+			const source = readFileSync(file, "utf8");
+			const found: Finding[] = [];
+			const visit = (node: unknown) => {
+				if (!isNode(node)) return;
+				const doc = keptPerBot(node);
+				if (doc !== undefined && !removal.includes(`retireDoc(${doc},`))
+					found.push({ file, line: source.slice(0, node.start).split("\n").length, rule: `${doc} is kept for each bot (scope: "conversation"), but removing a bot does not retire it, so what a removed bot stored there stays for good: add await tx.retireDoc(${doc}, bot.id) beside the others in ${BOT_REMOVAL}` });
+				children(node).forEach(visit);
+			};
+			if (source.includes("defineDoc")) visit(parseSync(file, source).program);
+			return found;
+		});
+}
+
 function layered(file: string): Finding[] {
 	const lines = readFileSync(file, "utf8").split("\n");
 	return LAYERS.filter(({ folder }) => file.startsWith(folder)).flatMap(({ never, fix }) =>
@@ -873,6 +902,7 @@ const all = [
 	...letRule(),
 	...lengthRule(),
 	...runtimeRule(),
+	...botDocRule(),
 	...layerRule(),
 	...adapterRule(),
 	...unusedExports(),

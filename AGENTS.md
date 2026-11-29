@@ -14,7 +14,7 @@ Android app (Capacitor + React) running a pi-durable agent on the phone. See doc
 - Look before you leap (LBYL): check the precondition (it exists, is permitted, is available, parses) before acting.
   A failure no check can foresee (network, native I/O) surfaces to the user or becomes a named outcome; never
   swallow it with `catch(() => undefined)`.
-- Validate an unknown value once, at the boundary that owns it (`src/parse.ts`), and pass typed values inward; do not re-check what a type or schema already guarantees. No `any`; `as` only for `as const` and a narrowing TypeScript cannot express otherwise, never in place of validation; `as unknown as` only where a library's nominal type forces it, in one named function with its `why:`. `test/code-rules.ts` fails on `any`, `!`, `<T>` casts, `.catch(() => undefined)` and any `as` (other than `as const`) without a `// why:` line right above it.
+- Validate an unknown value once, at the boundary that owns it (`src/parse.ts`), and pass typed values inward; do not re-check what a type or schema already guarantees. No `any`; `as` only for `as const` and a narrowing TypeScript cannot express otherwise, never in place of validation; `as unknown as` only where a library's nominal type forces it, in one named function with its `why:`.
 - Split code by responsibility, not by size. Do not extract a helper used once; inline a value used once. A function reads as its happy path, with early returns instead of `else` and `const` instead of reassignment; supporting details go in named helpers below it only when they name a real concept.
 - Write it inline first and compress later: code that repeats becomes shared on its third occurrence, not its second.
 - Functional by default: pure functions and data pipelines (`filter`, `map`), side effects at the edges. Mutation inside a function (`push`, `Map.set`, a `for` loop) is fine when the function is pure from outside. A class only for something with a lifetime (a connection, a WebView).
@@ -56,7 +56,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | No comments except `// why:` | `test/no-comments.ts` |
 | Strict TypeScript: `strict`, no unused locals or parameters, every path returns, no switch fallthrough, `override` written out, an index into an array or record may be `undefined` | `tsc` (`tsconfig.json`) |
 | App entries reach every `src/` file; another file uses every export (`src/shims/` mirror Node) | `test/code-rules.ts` |
-| No `any`, `!`, casts, swallowed catches | `test/code-rules.ts` |
+| No `any`, `!`, `<T>` cast or swallowed catch; an `as` has a `// why:` line right above it | `test/code-rules.ts` |
 | Tools defined with `defineAppTool`, in the catalog, a toolset, the tool list, the snapshot | `test/tools-node.ts` |
 | Every tool declares its groups (`defineAppTool`, or `adopt` in `catalog.ts`); a tool in several groups has one per `where`; the snapshot records each tool's groups | `test/tools-node.ts` |
 | An `*_as_user` tool loads on demand, except one entry tool whose `loads` names the rest | `test/tools-node.ts` |
@@ -75,6 +75,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | Short ids come from `randomHex`, waits from `sleep`, two-digit padding from `pad`, minutes from `MINUTE`, a sort by an optional time from `soonest`: no `randomUUID().slice`, `setTimeout(resolve`, `padStart(2, "0")` or `60_000` outside their owners; JSON is parsed only through `src/parse.ts` | `test/code-rules.ts` |
 | A background job's agent name is made and read only in `src/jobs/background.ts` (`jobAgent`, `isJob`, `jobIdOf`); a path's last part is `baseName`, an HTML file is `isHtml` (`src/mime.ts`) | `test/code-rules.ts` |
 | No effect hook, timer outside `pi-mobile-base/time`, ref callback with dependencies or constant `useSyncExternalStore` snapshot (docs/effects.md) | `test/code-rules.ts` |
+| Removing a bot retires every doc kept per bot | `test/code-rules.ts` |
 | Only `src/agent/bots.ts` and the runtime touch the bot index (`BotIndex`); others read live bots with `botsIn` or `runtime.bots()` | `test/code-rules.ts` |
 | Every prompt section is an `appSection` within its budget, even in a crowded app; the prompt fits `PROMPT_BUDGET` and matches its snapshot | `test/code-rules.ts`, `test/prompt.ts` |
 | Only `src/triggers/` touches the schedules (`TriggerDoc`; others use `triggersOf`, `editTriggers`), only `src/items/` and the trigger runner touch the items (`ItemDoc`) | `test/code-rules.ts` |

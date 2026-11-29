@@ -77,7 +77,6 @@ function labelOf(tool: string, extension: string, place: Place, owners: Readonly
 	return TOOLSETS.find((toolset) => groups.some((id) => id === toolset.id) && isAt(toolset, place))?.label;
 }
 
-
 const APPLY: Record<keyof Settings, "in_place" | "restart"> = {
 	providers: "restart",
 	providerKeys: "restart",
@@ -406,6 +405,7 @@ export class AgentRuntime {
 			await tx.retireDoc(BotSkillsDoc, bot.id);
 			await tx.retireDoc(FormsDoc, bot.id);
 			await tx.retireDoc(ResultsDoc, bot.id);
+			await tx.retireDoc(OutsideDoc, bot.id);
 			(await tx.doc(LeftFolders)).items.push(...this.workplaces.containers().map(({ key }) => ({ folder: bot.folder, computer: key })));
 		}, context);
 		await this.#publishBots();
