@@ -15,7 +15,7 @@ import type { OpenDaemon } from "../../src/agent/sandbox/phone-connection.ts";
 import { AgentRuntime } from "../../src/runtime/runtime.ts";
 import { budgetOf } from "../../src/section.ts";
 import { context, toolResults, turn } from "./fixtures.ts";
-import { type Check, platform, settings, settle } from "./setup.ts";
+import { type Check, logged, platform, settings, settle } from "./setup.ts";
 
 function daemons() {
 	const counts = { opened: 0, exited: 0 };
@@ -271,6 +271,35 @@ export const checks: Check[] = [
 				await phone.removeFolder("marked-only");
 				assert.deepEqual(await phone.folders(), []);
 				assert.deepEqual([existsSync(join(state, "staging", "cut-short")), existsSync(join(state, "imported", "marked-only"))], [false, false]);
+				await allExited(counts);
+			}),
+	],
+	[
+		"once a day, regenerable caches untouched for 14 days are removed, tools and modules stay, and what was freed is logged",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const home = join(workspace, "root");
+				const day = 86_400_000;
+				const plant = (path: string, daysOld: number) => {
+					mkdirSync(join(home, path, ".."), { recursive: true });
+					writeFileSync(join(home, path), new Uint8Array(64 * 1024).fill(1));
+					const when = new Date(Date.now() - daysOld * day);
+					utimesSync(join(home, path), when, when);
+				};
+				const stale = [".cache/go-build/aa/old-d", ".cache/pip/http/old", ".npm/_cacache/content-v2/old", ".cache/pnpm/store/old"];
+				const kept = [".cache/go-build/bb/fresh-d", "go/pkg/mod/cache/download/old.zip", ".cache/unknown/old"];
+				for (const path of stale) plant(path, 20);
+				plant(kept[0] ?? "", 2);
+				plant(kept[1] ?? "", 30);
+				plant(kept[2] ?? "", 30);
+				const before = logged.length;
+				const env = linuxPhone(open, { workspace, output: join(workspace, "output"), home }).folder("bot", {});
+				ok(await env.writeFile("note.txt", "x", context));
+				assert.deepEqual(stale.filter((path) => existsSync(join(home, path))), [], "a stale cache file was kept");
+				assert.deepEqual(kept.filter((path) => !existsSync(join(home, path))), [], "a fresh cache, a module or an unknown folder was removed");
+				const line = logged.slice(before).find((entry) => entry.event === "linux.tidied");
+				assert(line && Number(line.fields.bytes) >= stale.length * 64 * 1024, `freed bytes not logged: ${JSON.stringify(line)}`);
 				await allExited(counts);
 			}),
 	],

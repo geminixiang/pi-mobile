@@ -35,6 +35,9 @@ import { WORKSPACE, Workspace } from "./workspace.ts";
 const ENV_ID = "linux";
 const OUTPUT = "/var/tmp/pi-output";
 const STATE = "/var/lib/pi-mobile";
+const HOME = "/root";
+const CACHES = [".cache/go-build", ".cache/pip", ".npm/_cacache", ".cache/pnpm"];
+const CACHE_DAYS = 14;
 
 const describe = (root: string) =>
 	[
@@ -285,7 +288,7 @@ async function kept(env: RemoteExecutionEnv, output: string, result: Result<Shel
 
 export function linuxPhone(
 	open: OpenDaemon,
-	{ workspace = WORKSPACE, state = STATE, output = OUTPUT, previous }: { workspace?: string; state?: string; output?: string; previous?: PhoneApp } = {},
+	{ workspace = WORKSPACE, state = STATE, output = OUTPUT, home = HOME, previous }: { workspace?: string; state?: string; output?: string; home?: string; previous?: PhoneApp } = {},
 ): PhoneApp {
 	const sessions = new Sessions(open);
 	const made = new Map<string, Promise<void>>();
@@ -298,8 +301,15 @@ export function linuxPhone(
 	const tidy = async () => {
 		if (Date.now() - tidied.at < DAY) return;
 		tidied.at = Date.now();
-		const removed = await sessions.run("/", (env) => env.exec(`find ${shellQuote(output)} -type f -mtime +0 -delete 2>/dev/null; true`, undefined, BACKGROUND_CONTEXT));
-		if (!removed.ok) log.warn("linux.output_not_tidied", { problem: removed.error.message });
+		const aged = [[output, 0], ...CACHES.map((cache) => [`${home}/${cache}`, CACHE_DAYS - 1] as const)] as const;
+		const script = ["freed=0", ...aged.map(([dir, days]) => `if [ -d ${shellQuote(dir)} ]; then before=$(du -sk ${shellQuote(dir)} | cut -f1); find ${shellQuote(dir)} -type f -mtime +${days} -delete 2>/dev/null; freed=$((freed + before - $(du -sk ${shellQuote(dir)} | cut -f1))); fi`), "echo $freed"].join("\n");
+		const said: string[] = [];
+		const onOutput = (text: string, _context: unknown, info: { stream: string }) => {
+			if (info.stream === "stdout") said.push(text);
+		};
+		const removed = await sessions.run("/", (env) => env.exec(script, { onOutput }, BACKGROUND_CONTEXT));
+		if (!removed.ok) return log.warn("linux.not_tidied", { problem: removed.error.message });
+		log.info("linux.tidied", { bytes: String(Number(said.join("").trim() || 0) * 1024) });
 	};
 	const ready = (folder: string) => async () => {
 		await sharedUntilFailure(made, folder, () => sessions.run("/", (env) => prepare(env, folder)));
