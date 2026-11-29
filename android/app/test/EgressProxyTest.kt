@@ -116,8 +116,11 @@ fun main(args: Array<String>) {
     check(piRoot.basicConstraints >= 0 && piRoot.subjectX500Principal.name == "CN=${CertificateMint.CA_NAME}")
     piRoot.verify(piCa.publicKey)
     val ports = mapOf("github.com" to github.port, "example.org" to elsewhere.port)
+    val leaves = LeafCertificates(piCa, piRoot)
+    val loads = java.util.concurrent.atomic.AtomicInteger()
+    val prepares = java.util.concurrent.atomic.AtomicInteger()
     val dial = { host: String, _: Int -> ports[host]?.let { Socket(InetAddress.getLoopbackAddress(), it) } ?: throw java.net.UnknownHostException("$host: no address") }
-    val proxy = EgressProxy(signing, piCa, piRoot, trusting(publicRoot).socketFactory, dial = dial).start()
+    val proxy = EgressProxy(signing, { loads.incrementAndGet(); leaves }, trusting(publicRoot).socketFactory, dial = dial, prepare = { prepares.incrementAndGet() }).start()
     proxy.token = TOKEN
     check(proxy.address == "127.0.0.1:${proxy.port}") { proxy.address }
 
@@ -125,7 +128,12 @@ fun main(args: Array<String>) {
     check(connect(proxy, "github.com", EgressRules.proxyCredential("wrong")).second.startsWith("HTTP/1.1 407")) { "wrong secret" }
     check(github.heads.isEmpty())
 
+    val (other0, _) = get(proxy, trusting(publicRoot), "example.org", null)
+    check(other0.endsWith("ok") && loads.get() == 0 && prepares.get() == 0) { "a tunnel must not load the CA or prepare the guest (loads=$loads prepares=$prepares)" }
+    elsewhere.heads.poll(5, TimeUnit.SECONDS) ?: error("example.org saw nothing")
+
     val (answer, leaf) = get(proxy, trusting(piRoot), "github.com", "Basic placeholder")
+    check(prepares.get() == 1) { "prepare ran $prepares times before the first GitHub request" }
     check(answer.endsWith("ok")) { answer }
     check(leaf.issuerX500Principal == piRoot.subjectX500Principal)
     leaf.verify(piCa.publicKey)
@@ -136,6 +144,7 @@ fun main(args: Array<String>) {
 
     proxy.token = null
     get(proxy, trusting(piRoot), "github.com", "Basic placeholder")
+    check(prepares.get() == 1) { "prepare ran again: $prepares" }
     val anonymous = github.heads.poll(5, TimeUnit.SECONDS) ?: error("github saw nothing")
     check(EgressRules.header(anonymous, "Authorization") == null) { anonymous.toString() }
 
@@ -147,21 +156,29 @@ fun main(args: Array<String>) {
     check(EgressRules.header(untouched, "Authorization") == "Bearer mine")
 
     val absent = connect(proxy, "nowhere.example", EgressRules.proxyCredential(proxy.secret))
-    check(absent.second.startsWith("HTTP/1.1 502")) { "a tunnel that cannot dial answered ${absent.second}" }
+    check(absent.second.startsWith("HTTP/1.1 502 pi Linux's proxy could not reach nowhere.example")) { "a tunnel that cannot dial answered ${absent.second}" }
     check(readAll(absent.first.getInputStream()).contains("UnknownHostException: nowhere.example")) { "the 502 names no reason" }
 
-    val offline = EgressProxy(signing, piCa, piRoot, trusting(publicRoot).socketFactory, dial = { host, _ -> throw java.net.UnknownHostException("$host: no address") }).start()
+    val reasons = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    val offline = EgressProxy(signing, { leaves }, trusting(publicRoot).socketFactory, dial = { host, _ -> throw java.net.UnknownHostException("$host: no address") }, failed = { reasons.add(it) }).start()
     val down = connect(offline, "github.com", EgressRules.proxyCredential(offline.secret))
     check(down.second.startsWith("HTTP/1.1 502")) { "GitHub that cannot be reached answered ${down.second} before any TLS" }
     check(readAll(down.first.getInputStream()).contains("could not reach github.com: UnknownHostException")) { "the 502 names no reason" }
+    check(reasons.single().contains("github.com")) { "the failure was not reported: $reasons" }
     offline.close()
+
+    val broken = EgressProxy(signing, { leaves }, trusting(publicRoot).socketFactory, dial = dial, prepare = { throw java.io.IOException("the guest bundle is read-only") }).start()
+    val unprepared = connect(broken, "github.com", EgressRules.proxyCredential(broken.secret))
+    check(unprepared.second.startsWith("HTTP/1.1 502") && readAll(unprepared.first.getInputStream()).contains("read-only")) { "a failed prepare answered ${unprepared.second}" }
+    broken.close()
 
     val wget = Socket(InetAddress.getLoopbackAddress(), proxy.port)
     wget.getOutputStream().write("GET https://example.org/ HTTP/1.1\r\nHost: example.org\r\n$SECRET_HEAD: ${EgressRules.proxyCredential(proxy.secret)}\r\n\r\n".toByteArray())
     val refused = readAll(wget.getInputStream())
     check(refused.startsWith("HTTP/1.1 400") && refused.contains("CONNECT")) { refused }
+    check(loads.get() >= 1)
 
     proxy.close()
     check(runCatching { Socket(InetAddress.getLoopbackAddress(), proxy.port).use { readAll(it.getInputStream()) } }.isFailure) { "closed proxy still listens" }
-    println("egress: CONNECT parsing, the session secret, header rules from github-hosts.json, leaf signing, a tunnel for other hosts, 502 with the reason before any 200, and 400 naming CONNECT for GET https:// hold")
+    println("egress: CONNECT parsing, the session secret, header rules from github-hosts.json, leaf signing, a tunnel for other hosts, 502 with the reason before any 200, 400 naming CONNECT for GET https://, and a lazy CA (loaded and prepared on the first GitHub request, prepared once) hold")
 }

@@ -91,9 +91,10 @@ object EgressRules {
 
     fun bytes(head: List<String>): ByteArray = (head.joinToString("\r\n") + "\r\n\r\n").toByteArray(Charsets.ISO_8859_1)
 
-    fun answer(status: String, reason: String): ByteArray {
+    fun answer(code: Int, reason: String): ByteArray {
+        val phrase = reason.map { if (it < ' ' || it > '~') ' ' else it }.joinToString("")
         val body = "$reason\n".toByteArray()
-        return "HTTP/1.1 $status\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body
+        return "HTTP/1.1 $code $phrase\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body
     }
 
     fun unreachable(host: String, failure: Exception): String = "pi Linux's proxy could not reach $host: ${failure.javaClass.simpleName}: ${failure.message}"
@@ -102,20 +103,51 @@ object EgressRules {
         "pi Linux's proxy takes https only through CONNECT; this client sent GET https://... (absolute form, as busybox wget does). Use curl, git or GNU wget (apk add curl)."
 }
 
+class LeafCertificates(private val authority: Authority, val root: X509Certificate) {
+    private val keys = ecKeys()
+    private val contexts = ConcurrentHashMap<String, SSLContext>()
+
+    fun context(host: String): SSLContext =
+        contexts.getOrPut(host) {
+            val chain = arrayOf(CertificateMint.leaf(authority, root, host, keys.public), root)
+            SSLContext.getInstance("TLS").apply { init(arrayOf(LeafKeys(chain, keys.private)), null, null) }
+        }
+
+    private class LeafKeys(private val chain: Array<X509Certificate>, private val key: PrivateKey) : X509ExtendedKeyManager() {
+        override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
+
+        override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String? = null
+
+        override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String> = arrayOf(ALIAS)
+
+        override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String = ALIAS
+
+        override fun chooseEngineServerAlias(keyType: String?, issuers: Array<out Principal>?, engine: SSLEngine?): String = ALIAS
+
+        override fun getCertificateChain(alias: String?): Array<X509Certificate> = chain
+
+        override fun getPrivateKey(alias: String?): PrivateKey = key
+    }
+
+    private companion object {
+        const val ALIAS = "leaf"
+    }
+}
+
 class EgressProxy(
     private val signing: Map<String, String>,
-    private val authority: Authority,
-    private val root: X509Certificate,
+    private val leaves: () -> LeafCertificates,
     private val upstream: SSLSocketFactory,
     private val dial: (String, Int) -> Socket = { host, port -> Socket(host, port) },
+    private val prepare: () -> Unit = {},
+    private val failed: (String) -> Unit = {},
 ) : Closeable {
     @Volatile var token: String? = null
     val secret: String = UUID.randomUUID().toString().replace("-", "")
     // why: Android's InetAddress.getLoopbackAddress() is ::1, and the guest's proxy URL says 127.0.0.1
     private val server = ServerSocket(0, 50, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     private val open: MutableSet<Socket> = Collections.newSetFromMap(ConcurrentHashMap())
-    private val leafKeys = ecKeys()
-    private val contexts = ConcurrentHashMap<String, SSLContext>()
+    private val prepared = lazy(prepare)
 
     val port: Int get() = server.localPort
     val address: String get() = "${server.inetAddress.hostAddress}:${server.localPort}"
@@ -145,8 +177,8 @@ class EgressProxy(
                 return
             }
             when (val request = EgressRules.request(head)) {
-                null -> client.getOutputStream().write(EgressRules.answer("400 Bad Request", "pi Linux's proxy could not read this request line: ${head.firstOrNull().orEmpty()}"))
-                is ProxyRequest.Refused -> client.getOutputStream().write(EgressRules.answer("400 Bad Request", request.reason))
+                null -> refuse(client, 400, "pi Linux's proxy could not read this request line: ${head.firstOrNull().orEmpty()}")
+                is ProxyRequest.Refused -> refuse(client, 400, request.reason)
                 is ProxyRequest.Tunnel -> {
                     val auth = signing[request.host]
                     if (auth != null && request.port == 443) intercept(client, request.host, auth) else tunnel(client, request)
@@ -168,6 +200,14 @@ class EgressProxy(
     }
 
     private fun intercept(client: Socket, host: String, auth: String) {
+        val ready =
+            try {
+                prepared.value
+                leaves().context(host)
+            } catch (problem: Exception) {
+                refuse(client, 502, "pi Linux's proxy is not ready for $host: ${problem.javaClass.simpleName}: ${problem.message}")
+                return
+            }
         val remote =
             reached(client, host) {
                 (upstream.createSocket(dial(host, 443), host, 443, true) as SSLSocket).apply {
@@ -177,7 +217,7 @@ class EgressProxy(
             } ?: return
         open.add(remote)
         client.getOutputStream().write(ESTABLISHED)
-        val secured = (contextFor(host).socketFactory.createSocket(client, host, client.port, true) as SSLSocket).apply { useClientMode = false }
+        val secured = (ready.socketFactory.createSocket(client, host, client.port, true) as SSLSocket).apply { useClientMode = false }
         open.add(secured)
         val head = EgressRules.readHead(secured.inputStream) ?: return quietly(remote)
         relay(secured, remote, EgressRules.bytes(EgressRules.signed(head, auth, token)))
@@ -186,10 +226,15 @@ class EgressProxy(
     private fun reached(client: Socket, host: String, connect: () -> Socket): Socket? =
         try {
             connect()
-        } catch (failed: IOException) {
-            client.getOutputStream().write(EgressRules.answer("502 Bad Gateway", EgressRules.unreachable(host, failed)))
+        } catch (problem: IOException) {
+            refuse(client, 502, EgressRules.unreachable(host, problem))
             null
         }
+
+    private fun refuse(client: Socket, code: Int, reason: String) {
+        failed(reason)
+        client.getOutputStream().write(EgressRules.answer(code, reason))
+    }
 
     private fun relay(client: Socket, remote: Socket, first: ByteArray) {
         open.add(remote)
@@ -208,31 +253,8 @@ class EgressProxy(
         }
     }
 
-    private fun contextFor(host: String): SSLContext =
-        contexts.getOrPut(host) {
-            val chain = arrayOf(CertificateMint.leaf(authority, root, host, leafKeys.public), root)
-            SSLContext.getInstance("TLS").apply { init(arrayOf(LeafKeys(chain, leafKeys.private)), null, null) }
-        }
-
-    private class LeafKeys(private val chain: Array<X509Certificate>, private val key: PrivateKey) : X509ExtendedKeyManager() {
-        override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
-
-        override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String? = null
-
-        override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String> = arrayOf(ALIAS)
-
-        override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String = ALIAS
-
-        override fun chooseEngineServerAlias(keyType: String?, issuers: Array<out Principal>?, engine: SSLEngine?): String = ALIAS
-
-        override fun getCertificateChain(alias: String?): Array<X509Certificate> = chain
-
-        override fun getPrivateKey(alias: String?): PrivateKey = key
-    }
-
     private companion object {
         val ESTABLISHED = "HTTP/1.1 200 Connection established\r\n\r\n".toByteArray()
-        const val ALIAS = "leaf"
 
         fun pump(from: InputStream, to: OutputStream) {
             val buffer = ByteArray(32 * 1024)

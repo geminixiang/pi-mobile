@@ -58,8 +58,21 @@ object Egress {
         return made
     }
 
-    fun start(authority: Authority, root: X509Certificate): EgressProxy =
-        EgressProxy(EgressRules.signing(BuildConfig.GITHUB_SIGNING), authority, root, SSLContext.getDefault().socketFactory).start()
+    fun start(leaves: () -> LeafCertificates, prepare: () -> Unit, failed: (String) -> Unit): EgressProxy =
+        EgressProxy(EgressRules.signing(BuildConfig.GITHUB_SIGNING), leaves, SSLContext.getDefault().socketFactory, prepare = prepare, failed = failed).start()
+
+    private var loaded: LeafCertificates? = null
+
+    @Synchronized
+    fun leaves(home: File, loading: (Long) -> Unit): LeafCertificates =
+        loaded ?: run {
+            val started = System.nanoTime()
+            val authority = KeyStoreAuthority()
+            LeafCertificates(authority, root(authority, File(home, "ca.pem"))).also {
+                loaded = it
+                loading((System.nanoTime() - started) / 1_000_000)
+            }
+        }
 
     fun env(proxy: EgressProxy): Array<String> {
         val url = "http://pi:${proxy.secret}@${proxy.address}"

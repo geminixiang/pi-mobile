@@ -26,6 +26,7 @@ class LinuxService : Service() {
     private val watched = HashSet<IBinder>()
     private var instance = 0L
     private var egress: EgressProxy? = null
+    private val leaves: LeafCertificates get() = Egress.leaves(File(filesDir, "linux")) { ms -> Log.i(TAG, "linux.ca_loaded ms=$ms") }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
@@ -89,20 +90,19 @@ class LinuxService : Service() {
 
     private fun startEgress(): EgressProxy {
         val started = System.nanoTime()
-        val authority = KeyStoreAuthority()
-        val root = Egress.root(authority, File(filesDir, "linux/ca.pem"))
-        installCa(Egress.pem(root))
-        val proxy = Egress.start(authority, root)
+        val opened = instance
+        val proxy = Egress.start({ leaves }, prepare = { installCa(opened, Egress.pem(leaves.root)) }, failed = { Log.w(TAG, "linux.egress_failed $it") })
         Log.i(TAG, "linux.egress port=${proxy.port} ms=${(System.nanoTime() - started) / 1_000_000}")
         return proxy
     }
 
-    private fun installCa(pem: String) {
+    private fun installCa(opened: Long, pem: String) {
+        val started = System.nanoTime()
         val (input, inputIn) = ParcelFileDescriptor.createPipe()
         val (errors, errorsIn) = ParcelFileDescriptor.createPipe()
         val process =
             try {
-                Native.spawn(instance, arrayOf("/bin/sh", "-c", Egress.INSTALL), null, null, input.fd, errorsIn.fd, errorsIn.fd)
+                Native.spawn(opened, arrayOf("/bin/sh", "-c", Egress.INSTALL), null, null, input.fd, errorsIn.fd, errorsIn.fd)
             } finally {
                 input.close()
                 errorsIn.close()
@@ -112,6 +112,7 @@ class LinuxService : Service() {
             ParcelFileDescriptor.AutoCloseOutputStream(inputIn).use { it.write(pem.toByteArray()) }
             val status = Native.waitFor(process, CA_WAIT_MS)
             if (status != 0) throw IOException("the pi Linux CA did not install (status $status)")
+            Log.i(TAG, "linux.ca_checked ms=${(System.nanoTime() - started) / 1_000_000}")
         } finally {
             Native.release(process)
         }
