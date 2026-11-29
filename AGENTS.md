@@ -81,12 +81,12 @@ Finishing the task is half the job; the other half is leaving the design better 
 | Only `src/triggers/` touches the schedules (`TriggerDoc`; others use `triggersOf`, `editTriggers`), only `src/items/` and the trigger runner touch the items (`ItemDoc`) | `test/code-rules.ts` |
 | A JSX `style` sets only `--custom-properties`; a `transition` never names a layout property | `test/code-rules.ts`, Stylelint (`stylelint/transition-no-layout.js`) |
 | No `.menu` or `.group` box around a list: a list is a `RowList` on the background | Stylelint (`selector-class-pattern`), `test/code-rules.ts` |
-| No focus ring anywhere (`:focus-visible` is forbidden; `*` resets `outline`); no line along one side of a box (`border-left`/`right`/`inline`, a sideways inset shadow): selection is a background or ✓; font weights are 400 or 700 (Chinese fonts on Android have no 500/600) | Stylelint (`selector-pseudo-class-disallowed-list`, `stylelint/no-side-stripe.js`, `declaration-property-value-allowed-list`) |
+| No focus ring anywhere (`:focus-visible` is forbidden; `*` resets `outline`); no line along one side of a box (`border-left`/`right`/`inline`, a sideways inset shadow): selection is a background or ✓; font weights are 400 or 700 | Stylelint (`selector-pseudo-class-disallowed-list`, `stylelint/no-side-stripe.js`, `declaration-property-value-allowed-list`) |
 | Android code is Kotlin: no `.java` file; scripts are `.js`, never `.mjs` or `.cjs` | `test/code-rules.ts` |
 | A bot's tools are its toolsets (`Bot.off`) and place projected onto tool names (`removedTools`), written only by `BotToolsets` | `test/contracts/where.ts`, `test/contracts/bots.ts`, `test/toolsets.ts`, `test/code-rules.ts` |
 | Which toolsets a bot on the phone or a computer gets, and which tools its prompt names, come from `where` in `toolsets.ts` (`isAt`, `removedTools`) | `test/contracts/computers.ts`, `test/contracts/where.ts` |
 | Every setting says whether it applies in place or restarts the runtime (`APPLY` in `runtime.ts`) | `tsc` |
-| Docs name only files that exist (backticked paths, relative links) | `test/doc-paths.ts` |
+| Docs name only files that exist | `test/doc-paths.ts` |
 | `docs/feature-map.md` names only components that exist where it says, and lists every component `App.tsx`, `Workbench.tsx` and `BotPanel.tsx` render and every settings page | `test/feature-map.ts` |
 | Every test file runs: contracts are found by `test/contracts/run.ts`, other test files are in the check script | `test/contracts/run.ts`, `test/registered.ts` |
 | Device and perf scripts call only members `AgentRuntime` has | `test/device-api.ts` |
@@ -95,7 +95,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | Every styled class is used (by name, or as `prefix-${…}`; a library's are in `EXTERNAL_CLASSES`); a folder's sheet names its folder's classes; `index.css` imports it | `test/code-rules.ts` |
 | `let` declarations and regexes inside functions are counted in `LETS` and `REGEXES`, which only go down | `test/code-rules.ts` |
 | A file in `src/` has at most 400 lines; the longer ones are held at their size in `LONG_FILES` until split, and the numbers only go down | `test/code-rules.ts` |
-| A feature folder does not import `AgentRuntime`; the files that still do are listed in `RUNTIME_USERS`, which only shrinks | `test/code-rules.ts` |
+| A feature folder does not import `AgentRuntime`, and nothing below `src/app/` calls `localStorage` or `SecureStorage`; the files that still do are listed in `RUNTIME_USERS` and `PLAIN_USERS`, which only shrink | `test/code-rules.ts` |
 | `src/` has four layers (base < core < feature < shell, `LAYER_OF`) over `packages/*`; imports only go down, into a package by name through its `exports`; a package lists what it imports, reaches nothing outside itself, and `pi-mobile-ui` lists no `@capacitor/*` or `@earendil-works/*`; `src/` rules cover packages | `test/code-rules.ts` |
 | `src/computer/` (pairing, commands on a computer, the resumable link) never imports `src/agent/sandbox/`: sandbox depends on computer, not the other way | `test/code-rules.ts` |
 | Values the phone and the computer must agree on live once, in `host/protocol.json`; the phone gives up reattaching before the computer lets a held session go | `host/protocol.go`, `test/contracts/resume.ts` |

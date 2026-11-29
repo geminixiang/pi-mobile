@@ -137,6 +137,12 @@ const OWNED: { use: RegExp; owners: readonly string[]; fix: string; only?: RegEx
 		fix: "copy and read the clipboard with copy and pasted from pi-mobile-ui/platform: they ask the UiPlatform the app installed (capacitorUi in src/app/capacitor.ts), which picks the native read where the WebView cannot",
 	},
 	{
+		use: /\bSecureStorage\b/,
+		owners: ["src/app/capacitor.ts"],
+		fix: "read and write a secret through Platform.secrets (src/agent/platform.ts), which the app backs with the Keystore in src/app/capacitor.ts and a contract with a store of its own",
+		only: TYPESCRIPT,
+	},
+	{
 		use: /\bsection\(/,
 		owners: ["src/section.ts"],
 		fix: "define a prompt section with appSection(key, budget, render) from src/section.ts, so it has a budget and test/prompt.ts sees it",
@@ -605,6 +611,22 @@ function runtimeRule(): Finding[] {
 		});
 }
 
+const SHELL = "src/app/";
+const LOCAL_STORAGE = /\blocalStorage\b/;
+// why: files below the shell that still call localStorage themselves, where no contract can stand in for it (Node has none); each moves to Platform.plain and the list only shrinks
+const PLAIN_USERS = new Set(["src/agent/available-models.ts", "src/agent/chatgpt.ts", "src/interaction/PageFrame.tsx", "src/keepAlive.ts", "src/parse.ts"]);
+
+function plainStorageRule(): Finding[] {
+	return checkedFiles()
+		.filter((file) => inSource(file) && SCRIPT_FILE.test(file) && !file.startsWith(SHELL))
+		.flatMap((file) => {
+			const line = readFileSync(file, "utf8").split("\n").findIndex((text) => LOCAL_STORAGE.test(text)) + 1;
+			if (line > 0 && !PLAIN_USERS.has(file)) return [{ file, line, rule: "below the shell, plain storage is Platform.plain (src/agent/platform.ts): take it as an argument or a prop from whoever holds the platform, so a contract can give a store of its own; only src/app/ calls localStorage" }];
+			if (line === 0 && PLAIN_USERS.has(file)) return [{ file, line: 1, rule: "no longer calls localStorage: remove it from PLAIN_USERS so the list only shrinks" }];
+			return [];
+		});
+}
+
 const BOT_REMOVAL = "src/runtime/runtime.ts";
 
 function keptPerBot(node: Node): string | undefined {
@@ -685,7 +707,7 @@ function generalAgentRule(): Finding[] {
 		);
 }
 
-const AGENTS_WORDS = 2780;
+const AGENTS_WORDS = 2779;
 
 function agentsSizeRule(): Finding[] {
 	const words = readFileSync("AGENTS.md", "utf8").split(/\s+/u).filter(Boolean).length;
@@ -928,6 +950,7 @@ const all = [
 	...regexRule(),
 	...lengthRule(),
 	...runtimeRule(),
+	...plainStorageRule(),
 	...botDocRule(),
 	...layerRule(),
 	...adapterRule(),
