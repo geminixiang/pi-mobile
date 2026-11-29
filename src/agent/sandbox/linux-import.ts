@@ -12,10 +12,17 @@ export const importedMarker = (state: string, folder: string) => `${state}/impor
 
 export const stagingOf = (state: string, folder: string) => `${state}/staging/${folder}`;
 
+const NOTHING = "nothing imported";
+
+export async function wasImported(env: RemoteExecutionEnv, state: string, folder: string): Promise<boolean> {
+	const mark = await env.readTextFile(importedMarker(state, folder), context);
+	return mark.ok && !mark.value.includes(NOTHING);
+}
+
 export async function importFolder(from: ExecutionEnv, to: RemoteExecutionEnv, { state, folder, root }: { state: string; folder: string; root: string }): Promise<void> {
 	const marker = importedMarker(state, folder);
 	if (getOrThrow(await to.exists(marker, context))) return;
-	if (getOrThrow(await to.exists(root, context)) || !getOrThrow(await from.exists(from.cwd, context))) return mark(to, marker, "nothing imported");
+	if (getOrThrow(await to.exists(root, context)) || !getOrThrow(await from.exists(from.cwd, context))) return mark(to, marker, NOTHING);
 	const staging = stagingOf(state, folder);
 	getOrThrow(await to.remove(staging, { recursive: true, force: true }, context));
 	getOrThrow(await to.createDir(staging, { recursive: true }, context));

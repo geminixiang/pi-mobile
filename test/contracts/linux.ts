@@ -303,4 +303,27 @@ export const checks: Check[] = [
 				await allExited(counts);
 			}),
 	],
+	[
+		"an absolute path from before the import that no longer exists opens from the imported folder; other bots and paths are left alone",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts } = daemons();
+				const [old, state, linux] = ["old", "state", "linux"].map((name) => join(workspace, name));
+				assert(old && state && linux);
+				oldFolder(old);
+				writeFileSync(join(workspace, "outside.txt"), "a real absolute path");
+				const phone = linuxPhone(open, { workspace: linux, state, previous: folderPhone(old) });
+				ok(await phone.folder("bot", {}).fileInfo("notes.md", context));
+				ok(await phone.folder("fresh", {}).writeFile("notes.md", "fresh bot", context));
+				const imported = phone.workspace("bot", {});
+				const text = await imported.read("/notes.md");
+				assert.equal(text.kind === "text" ? text.text : text.kind, "hello");
+				assert.equal(new TextDecoder().decode(await imported.bytes("/sub/deep/data.bin")).length > 0, true);
+				const outside = await imported.read(join(workspace, "outside.txt"));
+				assert.equal(outside.kind === "text" ? outside.text : outside.kind, "a real absolute path");
+				await assert.rejects(phone.workspace("fresh", {}).read("/notes.md"));
+				await assert.rejects(imported.read("/never-there.md"));
+				await allExited(counts);
+			}),
+	],
 ];

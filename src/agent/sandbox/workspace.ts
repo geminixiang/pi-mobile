@@ -44,11 +44,20 @@ export class Workspace {
 	readonly #env: ExecutionEnv;
 	readonly root: string;
 	readonly git: boolean;
+	readonly #moved: ((path: string) => Promise<string | undefined>) | undefined;
 
-	constructor(env: ExecutionEnv, root: string, options: { git: boolean }) {
+	constructor(env: ExecutionEnv, root: string, options: { git: boolean; moved?: (path: string) => Promise<string | undefined> }) {
 		this.#env = env;
 		this.root = root;
 		this.git = options.git;
+		this.#moved = options.moved;
+	}
+
+	async #found(path: string): Promise<{ path: string; size: number }> {
+		const info = await this.#env.fileInfo(path, BACKGROUND_CONTEXT);
+		const moved = !info.ok && info.error.code === "not_found" && this.#moved ? await this.#moved(path) : undefined;
+		if (moved === undefined) return { path, size: getOrThrow(info).size };
+		return { path: moved, size: getOrThrow(await this.#env.fileInfo(moved, BACKGROUND_CONTEXT)).size };
 	}
 
 	async list(path: string): Promise<FileInfo[]> {
@@ -59,11 +68,11 @@ export class Workspace {
 		});
 	}
 
-	async read(path: string): Promise<FileContent> {
-		const { size } = getOrThrow(await this.#env.fileInfo(path, BACKGROUND_CONTEXT));
+	async read(asked: string): Promise<FileContent> {
+		const { path, size } = await this.#found(asked);
 		const type = mimeTypeOf(path);
 		if (type?.startsWith("image/") && size <= MAX_IMAGE_BYTES) {
-			return { kind: "image", url: URL.createObjectURL(new Blob([new Uint8Array(await this.bytes(path))], { type })), size };
+			return { kind: "image", url: URL.createObjectURL(new Blob([new Uint8Array(getOrThrow(await this.#env.readBinaryFile(path, BACKGROUND_CONTEXT)))], { type })), size };
 		}
 		const limit = isHtml(path) ? MAX_HTML_BYTES : MAX_TEXT_BYTES;
 		const reader = getOrThrow(await this.#env.openBinaryReader(path, undefined, BACKGROUND_CONTEXT));
@@ -72,7 +81,8 @@ export class Workspace {
 		return { kind: "text", text: new TextDecoder().decode(bytes), truncated: size > limit, size, limit };
 	}
 
-	async bytes(path: string): Promise<Uint8Array> {
+	async bytes(asked: string): Promise<Uint8Array> {
+		const { path } = await this.#found(asked);
 		return getOrThrow(await this.#env.readBinaryFile(path, BACKGROUND_CONTEXT));
 	}
 

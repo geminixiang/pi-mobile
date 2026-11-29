@@ -28,7 +28,7 @@ import { Linux } from "../../plugins/linux.ts";
 import { shellQuote } from "../../shell.ts";
 import { SHOWN_AS_FILE } from "../files/extension.ts";
 import type { PhoneApp } from "../platform.ts";
-import { importedMarker, importFolder, stagingOf } from "./linux-import.ts";
+import { importedMarker, importFolder, stagingOf, wasImported } from "./linux-import.ts";
 import { type OpenDaemon, PhoneConnection } from "./phone-connection.ts";
 import { WORKSPACE, Workspace } from "./workspace.ts";
 
@@ -316,6 +316,10 @@ export function linuxPhone(
 		await tidy();
 	};
 	const folderEnv = (folder: string) => new LinuxEnv(sessions, root(folder), output, ready(folder));
+	const movedFrom = async (folder: string, path: string) => {
+		if (!path.startsWith("/") || path.startsWith(`${root(folder)}/`)) return undefined;
+		return (await sessions.run("/", (env) => wasImported(env, state, folder))) ? `${root(folder)}${path}` : undefined;
+	};
 	const here = () =>
 		sessions.run("/", async (env) => {
 			const names = await Promise.all([workspace, `${state}/imported`, `${state}/staging`].map((path) => namesIn(env, path)));
@@ -323,7 +327,7 @@ export function linuxPhone(
 		});
 	return {
 		folder: folderEnv,
-		workspace: (folder) => new Workspace(folderEnv(folder), root(folder), { git: true }),
+		workspace: (folder) => new Workspace(folderEnv(folder), root(folder), { git: true, moved: (path) => movedFrom(folder, path) }),
 		describe: (folder) => describe(root(folder)),
 		folders: async () => [...new Set([...(await here()), ...((await previous?.folders()) ?? [])])],
 		removeFolder: async (folder) => {
