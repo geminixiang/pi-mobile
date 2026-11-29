@@ -6,8 +6,8 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 
 **開關**由使用者在 Bot 面板決定（`src/agent/toolsets.ts`）：
 - 內建工具預設開啟。
-- 連接的服務（MCP）預設關閉，要在設定 › MCP 或 Bot 面板裡給特定的 Bot。
-- 程式模式、記憶、附件、skills、排程一律開啟，不列在面板上。
+- 連接的服務（MCP）預設關閉，要在設定 › 連接的服務或 Bot 面板裡給特定的 Bot。
+- 程式模式、記憶、附件、skills、排程、事項、提問（`ask_user`）一律開啟，不列在面板上。
 
 **模型怎麼拿到工具**由每個工具在 `defineAppTool` 宣告（`reach`），使用者不用管。從 2026-10-23 起以程式模式為主：
 
@@ -46,7 +46,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 - `test/prompt.ts` 檢查兩件事。一是預設 Bot 的完整提示和 `test/prompt.snapshot.json` 一致，改了提示就加 `--update`，並在「紀錄」寫一行。二是塞滿資料時，例如刪掉 40 個 Bot、多 20 個 Bot、兩份記憶寫滿、工具組全開，每段都不超過上限、也不會被截斷，總長在 `PROMPT_BUDGET` 內，刪掉的 Bot 不出現。
 - **每個工具宣告自己屬於哪些工具組**（`defineAppTool` 的 `groups`，固定開著的寫 `"always"`；pi-durable 的 `CodingTools` 在 `catalog.ts` 用 `adopt` 補上）。每個 Bot 只存關掉的工具組 id（`Bot.off`），開 runtime、切開關、換地點時，由 `BotToolsets` 依「關掉的組 × 地點」算出這個 Bot 不能用的工具，寫進 `pi.agent.tools.remove`。所以擴充可以自由改名、拆開、合併、搬工具，Bot 的設定都不受影響；工具換組才是產品變更。工具組 id 不改。
 - schema 一律用 `typebox` 的 `Type`，不用 pi-ai 轉出口的同一個 `Type`（檢查會擋）。
-- 從常數清單做的列舉用 `oneOf(LIST, options)`（`common.ts`），不用 `Type.Union(LIST.map(Type.Literal))`：後者的 TS 型別是 `never`。
+- 從常數清單做的列舉用 `oneOf(LIST, options)`（`src/parse.ts`），不用 `Type.Union(LIST.map(Type.Literal))`：後者的 TS 型別是 `never`。
 - 結構化輸出的資料型別用 `type`，不用 `interface`（`interface` 不能指定成 `JsonValue`）。
 
 ### 名稱
@@ -62,7 +62,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 ### 參數
 
 - 每個參數都有說明；值本身就說明一切的列舉（`GET`／`POST`）可以例外。
-- **時間一律是手機的當地時間**：日期時間 `YYYY-MM-DD HH:MM`（中間寫 `T` 也可以），日期 `YYYY-MM-DD`，時刻 `HH:MM`。範圍的結束如果只給日期，代表那天整天。解析一律用 `common.ts` 的 `parseLocalTime`、`parseLocalBound`、`parseClock`、`parseNextTime`、`parseDay`。
+- **時間一律是手機的當地時間**：日期時間 `YYYY-MM-DD HH:MM`（中間寫 `T` 也可以），日期 `YYYY-MM-DD`，時刻 `HH:MM`。範圍的結束如果只給日期，代表那天整天。解析一律用 `pi-mobile-base/time`（`packages/pi-mobile-base/src/time.ts`）的 `parseLocalTime`、`parseLocalBound`、`parseClock`、`parseNextTime`、`parseDay`。
 - 有單位的數字，名稱就帶單位：`radius_m`、`radius_km`、`minutes`、`hours`、`days`、`at_most_every_hours`。
 - 選填參數的預設值寫在說明裡（「default 24」），程式裡用 `??` 而不是 `||`，因為空值已經被清掉了。
 - 數量、天數這類參數要寫 `minimum`，`0` 才會被當作沒給。
@@ -78,7 +78,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 
 ### 錯誤
 
-- 要原生 plugin 的工具：在工具寫 `needs`（上面〈定義〉），沒實作那些方法的平台不會安裝，不用在工具裡檢查（[capabilities.md](design/capabilities.md)）。工具組要不要出現在面板，由它的工具推導；工具組的 `needs`（`toolsets.ts`）只留給沒有工具能承載的條件：`files` 要 `BotFiles`（那個擴充沒有工具），`tw_stocks` 要 app 內的原生 HTTP。
+- 要原生 plugin 的工具：在工具寫 `needs`（上面〈定義〉），沒實作那些方法的平台不會安裝，不用在工具裡檢查（[capabilities.md](design/capabilities.md)）。工具組要不要出現在面板，由它的工具推導；工具組的 `needs`（`toolsets.ts`）留給整個工具組的前提：`files` 要 `BotFiles`（那個擴充沒有工具）、`tw_stocks` 要 `Phone`（app 內的原生 HTTP）、`browser` 要 `Browser`。
 - 缺權限或設定：錯誤訊息要告訴使用者去哪裡開，路徑寫完整（「設定 › 手機 › 系統權限 › 螢幕使用時間」）。
 - 其他錯誤：說清楚哪裡錯、模型下一步能做什麼（「list_schedules shows them」）。
 
@@ -86,7 +86,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 
 - 工具直接做，不跳核准（2026-10-23 拿掉了核准機制）。
 - 只是打開一個畫面、讓使用者自己完成的（草稿、分享、地圖），輸出要說「使用者按了才會送出」。
-- **從背景開畫面**：pi 在前景時一律可以開。pi 在背景時（例如 Bot 剛用 `phone_act_as_user` 切到別的 App），只有開著「代你操作 App」的 Bot 可以開。會開畫面的原生方法在合約上標 `opens: "screen"`，用到它的工具要宣告 `effect: "screen"`（`test/tools-node.ts` 檢查），catalog 在這種工具執行前呼叫 `openScreen`（`apps.ts`），工具自己不呼叫（`test/code-rules.ts` 檢查）；`connections` 只有某些動作會開面板，改把 `mayOpen` 交給原生：Android 讓無障礙服務綁著的 App 從背景開別的 App，但那是整個 pi 共用的系統開關，關掉 Bot 自己的開關就不該被打擾。iOS 沒有這個例外，只看前景。原生在真的 `startActivity` 那一行再檢查一次（`AppsPlugin.launch`、`PhoneStatePlugin.setConnection`），因為系統從背景擋下時不會丟例外，工具會以為成功；鬧鐘、計時器不開畫面，所以只有這層原生檢查，iOS 的 AlarmKit 在背景照樣能設。
+- **從背景開畫面**：pi 在前景時一律可以開。pi 在背景時（例如 Bot 剛用 `phone_act_as_user` 切到別的 App），只有開著「代你操作 App」的 Bot 可以開。會開畫面的原生方法在合約上標 `opens: "screen"`，用到它的工具要宣告 `effect: "screen"`（`test/tools-node.ts` 檢查），catalog 在這種工具執行前呼叫 `openScreen`（`src/phone-apps/tool.ts`），工具自己不呼叫（`test/code-rules.ts` 檢查）；`connections` 只有某些動作會開面板，改把 `mayOpen` 交給原生：Android 讓無障礙服務綁著的 App 從背景開別的 App，但那是整個 pi 共用的系統開關，關掉 Bot 自己的開關就不該被打擾。iOS 沒有這個例外，只看前景。原生在真的 `startActivity` 那一行再檢查一次（`AppsPlugin.launch`、`PhoneStatePlugin.setConnection`），因為系統從背景擋下時不會丟例外，工具會以為成功；鬧鐘、計時器不開畫面，所以只有這層原生檢查，iOS 的 AlarmKit 在背景照樣能設。
 
 ### 原生 plugin
 
@@ -95,7 +95,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 - 一律用 `definePlugin`（`src/plugins/define.ts`）宣告，不直接用 `registerPlugin`（檢查會擋）。
 - 回傳的資料在呼叫時用 contract 驗證一次，不符就丟出「`X.y`格式不符」的錯誤；事件不符就記一筆 `plugin.event_mismatch` 並略過。這支手機沒實作的方法，呼叫時丟「`X.y` is not available on this device」。
 - 哪些方法有實作，看 Capacitor 的 `PluginHeaders`，細到方法（`native.implements(method)`）；整個 plugin 有沒有，用 `native.has(name)`。
-- `test/plugins-node.ts`（在 `npm run check` 裡）掃 Java 的 `@PluginMethod` 和 Swift 的 `pluginMethods`：contract 的每個方法 Android 都要有；兩個平台都不能有 contract 沒寫的方法；contract 和 iOS 已實作的方法記在 `test/plugins.snapshot.json`。改了 contract，或 iOS 多實作一個方法，都要 `--update`，並在「紀錄」寫一行。
+- `test/plugins-node.ts`（在 `npm run check` 裡）掃 Kotlin 的 `@PluginMethod` 和 Swift 的 `pluginMethods`：contract 的每個方法 Android 都要有；兩個平台都不能有 contract 沒寫的方法；contract 和 iOS 已實作的方法記在 `test/plugins.snapshot.json`。改了 contract，或 iOS 多實作一個方法，都要 `--update`，並在「紀錄」寫一行。
 - 在 iOS 實作一個方法：照 contract 的 schema 回傳，跑 `npm run check` 更新快照；`needs` 只用到已實作方法的工具，就會在 iOS 出現。
 - 只在開源版的 plugin（見 [design/background-screen.md](design/background-screen.md)）：Android 放在 `android/app/src/oss/`，列在 `Edition.kt`，不在 `MainActivity` 註冊；iOS 放在 `ios/AgentScreen/`，列在 `Edition.swift`，只由 `MainViewController` 的 `EditionPlugins` seam 載入。上架版沒有它，`native.has` 回 false。`test/plugins-node.ts` 掃兩個平台的開源版方法與 registry；`test/code-rules.ts` 把 private XCTest symbols 限在 `ios/AgentScreen/`。
 
@@ -192,8 +192,8 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 | `phone_act_as_user` | 代你操作 App | 一次跨多個畫面：開 app、依 id／文字／座標點、等待文字、捲到文字、確認 app／文字、長按、滑、打字與按鍵；做完回傳變動行，大幅改變才回完整畫面；`note` 顯示在背景螢幕預覽 | 直接 | |
 | `read_page` | 瀏覽器 | 這個 Bot 自己的瀏覽器開著的那一頁：網址、看得到的元件（角色、文字、中心座標）、頁面文字，要的時候加截圖 | 唯讀 | ✓ |
 | `use_browser` | 瀏覽器 | 一次多個步驟（開網址、點、打字、清空、按鍵、捲動、上一頁、等某段文字出現或消失），做完回傳頁面；`hand_over` 交給使用者登入或處理驗證碼，交還後接著做 | 直接 | ✓ |
-| `computer_read_as_user` | 電腦畫面（只在有電腦的 Bot） | 電腦螢幕的截圖，加上前景 app、視窗標題、游標位置 | 唯讀 | |
-| `computer_act_as_user` | 電腦畫面（只在有電腦的 Bot） | 一次多個滑鼠、鍵盤步驟，做完回傳截圖 | 直接 | |
+| `computer_read_as_user` | 電腦畫面（只在有電腦的 Bot） | 電腦螢幕的無障礙元件文字清單、前景 app、視窗標題、焦點與游標位置；需要時以 `image: true` 附截圖，可指定 `display` 與背景 `window` | 唯讀 | |
+| `computer_act_as_user` | 電腦畫面（只在有電腦的 Bot） | 一次多個滑鼠、鍵盤、等待步驟（支援元件 `id`/`name` 與不切焦點輸入），做完回傳元件文字清單，需要時以 `image: true` 附截圖 | 直接 | |
 | `list_agents` | 電腦上的 agent（只在有電腦的 Bot） | 電腦上 Herdr、Rex 裡的 coding agent，和 `bash` 轉到背景的指令（`job:<id>`）：id、哪個 agent、狀態、資料夾、標題、正在做什麼 | 唯讀 | |
 | `read_agent` | 電腦上的 agent（只在有電腦的 Bot） | 一個 agent 的狀態和終端機最後幾行；背景指令是結束碼和輸出最後幾行 | 唯讀 | |
 | `tell_agent` | 電腦上的 agent（只在有電腦的 Bot） | 交辦任務給閒著的 agent，多行也當成一則送出 | 直接 | 工作中、等使用者、狀態不明時拒絕 |
@@ -266,13 +266,13 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 
 ## MCP 服務市集
 
-設定 › MCP › 瀏覽服務列出的服務（`src/mcp/catalog.ts`），都在 2026-10-21 從 Mac 實際試過：要嘛不用登入就能連，要嘛 OAuth 接受動態註冊，而且接受 pi 的本機跳轉網址（`http://127.0.0.1:47823/oauth/mcp`）。
+設定 › 連接的服務 › 加入服務列出的精選服務（`src/mcp/catalog.ts`），都在 2026-10-21（後兩項為 2026-10-26）從 Mac 實際試過：要嘛不用登入就能連，要嘛 OAuth 接受動態註冊，而且接受 pi 的本機跳轉網址（`http://127.0.0.1:47823/oauth/mcp`）。
 
 - **跳轉網址的選擇**：30 個知名服務中，只有 13 個接受 App 的自訂網址（`dev.geminixiang.pimobile:/oauth/mcp`），接受本機網址的有 22 個，而且前面那 13 個也都在裡面。所以登入一律用本機網址（`LoopbackPlugin.kt`）。
 - **不在市集裡的**：GitHub、HubSpot、Box 不支援動態註冊；Figma 拒絕註冊（回 403）。
 - **加入市集前**：照「新工具上線前」的流程量測。不用登入的服務可以直接從 Mac 量工具定義（`tools/list`）；要登入的，連接後用 `test/device/tool-cost.sh` 量。在 S24 上實際登入並用一般說法問過的，標成「已實測」。
 
-不用登入的服務，工具定義的大小（全部都是需要時載入）：
+不用登入的服務，工具定義的大小（全部都是需要時載入；前五項 2026-10-21 實測，後兩項 2026-10-26 實測）：
 
 | 服務 | 工具數 | 標成唯讀 | 字元 | 約 tokens |
 |---|---:|---:|---:|---:|
