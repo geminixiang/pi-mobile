@@ -26,6 +26,8 @@ sealed interface ProxyRequest {
     data class Tunnel(val host: String, val port: Int) : ProxyRequest
 
     data class Plain(val host: String, val port: Int, val head: List<String>) : ProxyRequest
+
+    data class Refused(val reason: String) : ProxyRequest
 }
 
 object EgressRules {
@@ -62,6 +64,7 @@ object EgressRules {
             val port = target.substringAfterLast(':').toIntOrNull() ?: return null
             return if (host.isEmpty() || host == target) null else ProxyRequest.Tunnel(host.removeSurrounding("[", "]"), port)
         }
+        if (target.startsWith("https://")) return ProxyRequest.Refused(HTTPS_FORM)
         if (!target.startsWith("http://")) return null
         val rest = target.removePrefix("http://")
         val authority = rest.substringBefore('/')
@@ -87,6 +90,16 @@ object EgressRules {
         }
 
     fun bytes(head: List<String>): ByteArray = (head.joinToString("\r\n") + "\r\n\r\n").toByteArray(Charsets.ISO_8859_1)
+
+    fun answer(status: String, reason: String): ByteArray {
+        val body = "$reason\n".toByteArray()
+        return "HTTP/1.1 $status\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body
+    }
+
+    fun unreachable(host: String, failure: Exception): String = "pi Linux's proxy could not reach $host: ${failure.javaClass.simpleName}: ${failure.message}"
+
+    private const val HTTPS_FORM =
+        "pi Linux's proxy takes https only through CONNECT; this client sent GET https://... (absolute form, as busybox wget does). Use curl, git or GNU wget (apk add curl)."
 }
 
 class EgressProxy(
@@ -132,12 +145,13 @@ class EgressProxy(
                 return
             }
             when (val request = EgressRules.request(head)) {
-                null -> client.getOutputStream().write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                null -> client.getOutputStream().write(EgressRules.answer("400 Bad Request", "pi Linux's proxy could not read this request line: ${head.firstOrNull().orEmpty()}"))
+                is ProxyRequest.Refused -> client.getOutputStream().write(EgressRules.answer("400 Bad Request", request.reason))
                 is ProxyRequest.Tunnel -> {
                     val auth = signing[request.host]
                     if (auth != null && request.port == 443) intercept(client, request.host, auth) else tunnel(client, request)
                 }
-                is ProxyRequest.Plain -> relay(client, dial(request.host, request.port), EgressRules.bytes(request.head))
+                is ProxyRequest.Plain -> reached(client, request.host) { dial(request.host, request.port) }?.let { relay(client, it, EgressRules.bytes(request.head)) }
             }
         } catch (failed: IOException) {
             return
@@ -148,22 +162,34 @@ class EgressProxy(
     }
 
     private fun tunnel(client: Socket, request: ProxyRequest.Tunnel) {
-        val remote = dial(request.host, request.port)
+        val remote = reached(client, request.host) { dial(request.host, request.port) } ?: return
         client.getOutputStream().write(ESTABLISHED)
         relay(client, remote, ByteArray(0))
     }
 
     private fun intercept(client: Socket, host: String, auth: String) {
+        val remote =
+            reached(client, host) {
+                (upstream.createSocket(dial(host, 443), host, 443, true) as SSLSocket).apply {
+                    sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                    startHandshake()
+                }
+            } ?: return
+        open.add(remote)
         client.getOutputStream().write(ESTABLISHED)
         val secured = (contextFor(host).socketFactory.createSocket(client, host, client.port, true) as SSLSocket).apply { useClientMode = false }
         open.add(secured)
-        val head = EgressRules.readHead(secured.inputStream) ?: return
-        val remote = (upstream.createSocket(dial(host, 443), host, 443, true) as SSLSocket).apply {
-            sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-            startHandshake()
-        }
+        val head = EgressRules.readHead(secured.inputStream) ?: return quietly(remote)
         relay(secured, remote, EgressRules.bytes(EgressRules.signed(head, auth, token)))
     }
+
+    private fun reached(client: Socket, host: String, connect: () -> Socket): Socket? =
+        try {
+            connect()
+        } catch (failed: IOException) {
+            client.getOutputStream().write(EgressRules.answer("502 Bad Gateway", EgressRules.unreachable(host, failed)))
+            null
+        }
 
     private fun relay(client: Socket, remote: Socket, first: ByteArray) {
         open.add(remote)

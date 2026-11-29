@@ -94,6 +94,8 @@ fun main(args: Array<String>) {
     check(EgressRules.request(listOf("CONNECT github.com HTTP/1.1")) == null)
     check(EgressRules.request(listOf("CONNECT github.com:x HTTP/1.1")) == null)
     check(EgressRules.request(listOf("GET /x HTTP/1.1")) == null)
+    val absolute = EgressRules.request(listOf("GET https://example.com/ HTTP/1.1", "Host: example.com"))
+    check(absolute is ProxyRequest.Refused && absolute.reason.contains("CONNECT") && absolute.reason.contains("busybox wget")) { absolute.toString() }
     check(EgressRules.request(listOf("nonsense")) == null)
     val plain = EgressRules.request(listOf("GET http://example.com:8080/a?b HTTP/1.1", "Host: example.com", "Proxy-Authorization: Basic x", "Proxy-Connection: keep-alive"))
     check(plain == ProxyRequest.Plain("example.com", 8080, listOf("GET /a?b HTTP/1.1", "Host: example.com", "Connection: close"))) { plain.toString() }
@@ -114,7 +116,8 @@ fun main(args: Array<String>) {
     check(piRoot.basicConstraints >= 0 && piRoot.subjectX500Principal.name == "CN=${CertificateMint.CA_NAME}")
     piRoot.verify(piCa.publicKey)
     val ports = mapOf("github.com" to github.port, "example.org" to elsewhere.port)
-    val proxy = EgressProxy(signing, piCa, piRoot, trusting(publicRoot).socketFactory, dial = { host, _ -> Socket(InetAddress.getLoopbackAddress(), ports.getValue(host)) }).start()
+    val dial = { host: String, _: Int -> ports[host]?.let { Socket(InetAddress.getLoopbackAddress(), it) } ?: throw java.net.UnknownHostException("$host: no address") }
+    val proxy = EgressProxy(signing, piCa, piRoot, trusting(publicRoot).socketFactory, dial = dial).start()
     proxy.token = TOKEN
     check(proxy.address == "127.0.0.1:${proxy.port}") { proxy.address }
 
@@ -143,7 +146,22 @@ fun main(args: Array<String>) {
     val untouched = elsewhere.heads.poll(5, TimeUnit.SECONDS) ?: error("example.org saw nothing")
     check(EgressRules.header(untouched, "Authorization") == "Bearer mine")
 
+    val absent = connect(proxy, "nowhere.example", EgressRules.proxyCredential(proxy.secret))
+    check(absent.second.startsWith("HTTP/1.1 502")) { "a tunnel that cannot dial answered ${absent.second}" }
+    check(readAll(absent.first.getInputStream()).contains("UnknownHostException: nowhere.example")) { "the 502 names no reason" }
+
+    val offline = EgressProxy(signing, piCa, piRoot, trusting(publicRoot).socketFactory, dial = { host, _ -> throw java.net.UnknownHostException("$host: no address") }).start()
+    val down = connect(offline, "github.com", EgressRules.proxyCredential(offline.secret))
+    check(down.second.startsWith("HTTP/1.1 502")) { "GitHub that cannot be reached answered ${down.second} before any TLS" }
+    check(readAll(down.first.getInputStream()).contains("could not reach github.com: UnknownHostException")) { "the 502 names no reason" }
+    offline.close()
+
+    val wget = Socket(InetAddress.getLoopbackAddress(), proxy.port)
+    wget.getOutputStream().write("GET https://example.org/ HTTP/1.1\r\nHost: example.org\r\n$SECRET_HEAD: ${EgressRules.proxyCredential(proxy.secret)}\r\n\r\n".toByteArray())
+    val refused = readAll(wget.getInputStream())
+    check(refused.startsWith("HTTP/1.1 400") && refused.contains("CONNECT")) { refused }
+
     proxy.close()
     check(runCatching { Socket(InetAddress.getLoopbackAddress(), proxy.port).use { readAll(it.getInputStream()) } }.isFailure) { "closed proxy still listens" }
-    println("egress: CONNECT parsing, the session secret, header rules from github-hosts.json, leaf signing and a tunnel for other hosts hold")
+    println("egress: CONNECT parsing, the session secret, header rules from github-hosts.json, leaf signing, a tunnel for other hosts, 502 with the reason before any 200, and 400 naming CONNECT for GET https:// hold")
 }
