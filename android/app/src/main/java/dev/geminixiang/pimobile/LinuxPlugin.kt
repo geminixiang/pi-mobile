@@ -92,6 +92,7 @@ class LinuxPlugin : Plugin() {
     fun open(call: PluginCall) {
         val token = call.getString("token")
         if (token.isNullOrEmpty()) return call.reject("open needs a token")
+        val github = if (call.data.has("github")) call.getString("github").orEmpty() else null
         val (stdinRead, stdinWrite) = ParcelFileDescriptor.createPipe()
         val (stdoutRead, stdoutWrite) = ParcelFileDescriptor.createPipe()
         val session = LinuxSession(next.incrementAndGet(), call, ParcelFileDescriptor.AutoCloseOutputStream(stdinWrite), stdoutRead)
@@ -100,7 +101,7 @@ class LinuxPlugin : Plugin() {
             withService { remote ->
                 try {
                     if (remote == null) return@withService fail(session, "Linux did not start")
-                    remote.send(openMessage(session.id, token, stdinRead, stdoutWrite))
+                    remote.send(openMessage(session.id, token, github, stdinRead, stdoutWrite))
                 } catch (unreachable: RemoteException) {
                     fail(session, "Linux is not reachable: ${unreachable.message}")
                 } finally {
@@ -163,12 +164,13 @@ class LinuxPlugin : Plugin() {
         }
     }
 
-    private fun openMessage(session: Int, token: String, stdin: ParcelFileDescriptor, stdout: ParcelFileDescriptor): Message {
+    private fun openMessage(session: Int, token: String, github: String?, stdin: ParcelFileDescriptor, stdout: ParcelFileDescriptor): Message {
         val message = Message.obtain(null, Wire.OPEN)
         message.data =
             Bundle().apply {
                 putInt(Wire.SESSION, session)
                 putString(Wire.TOKEN, token)
+                github?.let { putString(Wire.GITHUB, it) }
                 putParcelable(Wire.STDIN, stdin)
                 putParcelable(Wire.STDOUT, stdout)
             }

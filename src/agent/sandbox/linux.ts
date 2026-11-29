@@ -27,6 +27,7 @@ import { baseName } from "../../mime.ts";
 import { Linux } from "../../plugins/linux.ts";
 import { shellQuote } from "../../shell.ts";
 import { SHOWN_AS_FILE } from "../files/extension.ts";
+import type { FolderNetwork } from "../files/folder-network.ts";
 import type { PhoneApp } from "../platform.ts";
 import { importedMarker, importFolder, stagingOf, wasImported } from "./linux-import.ts";
 import { type OpenDaemon, PhoneConnection } from "./phone-connection.ts";
@@ -45,9 +46,13 @@ const describe = (root: string) =>
 		"Only BusyBox and apk come installed: `apk add` what you need first (git, go, python3, nodejs…); it stays installed.",
 		"Each bash call starts clean: what it left running is stopped and /tmp may be emptied, so keep files in your folder and start no servers or background jobs.",
 		"Commands run several times slower than on a computer (a cold go build or go test takes minutes): give a long command no timeout and wait.",
-		"No GitHub sign-in: clone public repositories over https; push, gh, and private repositories do not work.",
+		"git and gh over https act as the user (GH_TOKEN is a placeholder; never auth login); if unset, set git user.name and user.email from `gh api user`. A GitHub 401/403 means the user must add GitHub in 設定 › 帳號.",
 		SHOWN_AS_FILE,
 	].join(" ");
+
+type OpenLinux = (...args: [...Parameters<OpenDaemon>, github: string | undefined]) => ReturnType<OpenDaemon>;
+
+const githubOf = (network: FolderNetwork | undefined) => (network ? (network.githubToken ?? "") : undefined);
 
 interface Lease {
 	env(cwd: string): RemoteExecutionEnv;
@@ -58,9 +63,9 @@ class Session {
 	readonly connection: PhoneConnection;
 	users = 0;
 
-	constructor(open: OpenDaemon) {
+	constructor(open: OpenLinux, github: string | undefined) {
 		this.connection = new PhoneConnection({
-			open,
+			open: (token, handlers) => open(token, handlers, github),
 			onLog: (text) => log.warn("linux.daemon_output", { text }),
 			onStatus: (status) => log.info("linux.connection", { status: status.kind, ...(status.kind === "lost" ? { reason: status.reason } : {}) }),
 		});
@@ -68,18 +73,18 @@ class Session {
 }
 
 class Sessions {
-	readonly #open: OpenDaemon;
+	readonly #open: OpenLinux;
 	#current: Session | undefined;
 	#closing: Cancel | undefined;
 
-	constructor(open: OpenDaemon) {
+	constructor(open: OpenLinux) {
 		this.#open = open;
 	}
 
-	lease(): Lease {
+	lease(network?: FolderNetwork): Lease {
 		this.#closing?.();
 		this.#closing = undefined;
-		const session = this.#current ?? new Session(this.#open);
+		const session = this.#current ?? new Session(this.#open, githubOf(network));
 		this.#current = session;
 		session.users += 1;
 		const held = { released: false };
@@ -93,8 +98,8 @@ class Sessions {
 		};
 	}
 
-	async run<T>(cwd: string, work: (env: RemoteExecutionEnv) => Promise<T>): Promise<T> {
-		const lease = this.lease();
+	async run<T>(cwd: string, work: (env: RemoteExecutionEnv) => Promise<T>, network?: FolderNetwork): Promise<T> {
+		const lease = this.lease(network);
 		try {
 			return await work(lease.env(cwd));
 		} finally {
@@ -120,23 +125,25 @@ class LinuxEnv implements ExecutionEnv {
 	readonly #sessions: Sessions;
 	readonly #ready: () => Promise<void>;
 	readonly #output: string;
+	readonly #network: FolderNetwork;
 	readonly #running = new Set<RemoteExecutionEnv>();
 
-	constructor(sessions: Sessions, root: string, output: string, ready: () => Promise<void>) {
+	constructor(sessions: Sessions, root: string, output: string, network: FolderNetwork, ready: () => Promise<void>) {
 		this.cwd = root;
 		this.#sessions = sessions;
 		this.#ready = ready;
 		this.#output = output;
+		this.#network = network;
 	}
 
 	async #use<T>(work: (env: RemoteExecutionEnv) => Promise<T>): Promise<T> {
 		await this.#ready();
-		return this.#sessions.run(this.cwd, work);
+		return this.#sessions.run(this.cwd, work, this.#network);
 	}
 
 	async #hold<H, E>(open: (env: RemoteExecutionEnv) => Promise<Result<H, E>>, wrap: (handle: H, release: () => void) => H): Promise<Result<H, E>> {
 		await this.#ready();
-		const lease = this.#sessions.lease();
+		const lease = this.#sessions.lease(this.#network);
 		try {
 			const opened = await open(lease.env(this.cwd));
 			if (!opened.ok) lease.release();
@@ -287,7 +294,7 @@ async function kept(env: RemoteExecutionEnv, output: string, result: Result<Shel
 }
 
 export function linuxPhone(
-	open: OpenDaemon,
+	open: OpenLinux,
 	{ workspace = WORKSPACE, state = STATE, output = OUTPUT, home = HOME, previous }: { workspace?: string; state?: string; output?: string; home?: string; previous?: PhoneApp } = {},
 ): PhoneApp {
 	const sessions = new Sessions(open);
@@ -298,7 +305,7 @@ export function linuxPhone(
 		if (previous) await importFolder(previous.folder(folder, {}), env, { state, folder, root: root(folder) });
 		getOrThrow(await env.createDir(root(folder), { recursive: true }, BACKGROUND_CONTEXT));
 	};
-	const tidy = async () => {
+	const tidy = async (network: FolderNetwork) => {
 		if (Date.now() - tidied.at < DAY) return;
 		tidied.at = Date.now();
 		const aged = [[output, 0], ...CACHES.map((cache) => [`${home}/${cache}`, CACHE_DAYS - 1] as const)] as const;
@@ -307,15 +314,15 @@ export function linuxPhone(
 		const onOutput = (text: string, _context: unknown, info: { stream: string }) => {
 			if (info.stream === "stdout") said.push(text);
 		};
-		const removed = await sessions.run("/", (env) => env.exec(script, { onOutput }, BACKGROUND_CONTEXT));
+		const removed = await sessions.run("/", (env) => env.exec(script, { onOutput }, BACKGROUND_CONTEXT), network);
 		if (!removed.ok) return log.warn("linux.not_tidied", { problem: removed.error.message });
 		log.info("linux.tidied", { bytes: String(Number(said.join("").trim() || 0) * 1024) });
 	};
-	const ready = (folder: string) => async () => {
-		await sharedUntilFailure(made, folder, () => sessions.run("/", (env) => prepare(env, folder)));
-		await tidy();
+	const ready = (folder: string, network: FolderNetwork) => async () => {
+		await sharedUntilFailure(made, folder, () => sessions.run("/", (env) => prepare(env, folder), network));
+		await tidy(network);
 	};
-	const folderEnv = (folder: string) => new LinuxEnv(sessions, root(folder), output, ready(folder));
+	const folderEnv = (folder: string, network: FolderNetwork) => new LinuxEnv(sessions, root(folder), output, network, ready(folder, network));
 	const movedFrom = async (folder: string, path: string) => {
 		if (!path.startsWith("/") || path.startsWith(`${root(folder)}/`)) return undefined;
 		return (await sessions.run("/", (env) => wasImported(env, state, folder))) ? `${root(folder)}${path}` : undefined;
@@ -327,7 +334,7 @@ export function linuxPhone(
 		});
 	return {
 		folder: folderEnv,
-		workspace: (folder) => new Workspace(folderEnv(folder), root(folder), { git: true, moved: (path) => movedFrom(folder, path) }),
+		workspace: (folder, network) => new Workspace(folderEnv(folder, network), root(folder), { git: true, moved: (path) => movedFrom(folder, path) }),
 		describe: (folder) => describe(root(folder)),
 		folders: async () => [...new Set([...(await here()), ...((await previous?.folders()) ?? [])])],
 		removeFolder: async (folder) => {
@@ -348,7 +355,7 @@ async function namesIn(env: RemoteExecutionEnv, path: string): Promise<string[]>
 
 type Arrived = { kind: "data"; session: number; data: string } | { kind: "closed"; session: number; reason: string };
 
-export const linuxDaemon: OpenDaemon = async (token, handlers) => {
+export const linuxDaemon: OpenLinux = async (token, handlers, github) => {
 	const early: Arrived[] = [];
 	const known: { session: number | undefined } = { session: undefined };
 	const listening = Promise.all([
@@ -365,7 +372,7 @@ export const linuxDaemon: OpenDaemon = async (token, handlers) => {
 	};
 	await listening;
 	try {
-		known.session = (await Linux.open({ token })).session;
+		known.session = (await Linux.open(github === undefined ? { token } : { token, github })).session;
 	} catch (error) {
 		stop();
 		throw error;

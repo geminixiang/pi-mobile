@@ -98,12 +98,14 @@ class EgressProxy(
 ) : Closeable {
     @Volatile var token: String? = null
     val secret: String = UUID.randomUUID().toString().replace("-", "")
-    private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+    // why: Android's InetAddress.getLoopbackAddress() is ::1, and the guest's proxy URL says 127.0.0.1
+    private val server = ServerSocket(0, 50, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     private val open: MutableSet<Socket> = Collections.newSetFromMap(ConcurrentHashMap())
     private val leafKeys = ecKeys()
     private val contexts = ConcurrentHashMap<String, SSLContext>()
 
     val port: Int get() = server.localPort
+    val address: String get() = "${server.inetAddress.hostAddress}:${server.localPort}"
 
     fun start(): EgressProxy {
         thread(name = "linux-egress", isDaemon = true) {

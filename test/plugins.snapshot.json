@@ -2285,6 +2285,9 @@
 			"open": {
 				"args": {
 					"properties": {
+						"github": {
+							"type": "string"
+						},
 						"token": {
 							"type": "string"
 						}

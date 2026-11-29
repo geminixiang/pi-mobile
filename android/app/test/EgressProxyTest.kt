@@ -116,6 +116,7 @@ fun main(args: Array<String>) {
     val ports = mapOf("github.com" to github.port, "example.org" to elsewhere.port)
     val proxy = EgressProxy(signing, piCa, piRoot, trusting(publicRoot).socketFactory, dial = { host, _ -> Socket(InetAddress.getLoopbackAddress(), ports.getValue(host)) }).start()
     proxy.token = TOKEN
+    check(proxy.address == "127.0.0.1:${proxy.port}") { proxy.address }
 
     check(connect(proxy, "github.com", null).second.startsWith("HTTP/1.1 407")) { "no secret" }
     check(connect(proxy, "github.com", EgressRules.proxyCredential("wrong")).second.startsWith("HTTP/1.1 407")) { "wrong secret" }

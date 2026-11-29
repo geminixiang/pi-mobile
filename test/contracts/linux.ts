@@ -19,17 +19,19 @@ import { type Check, logged, platform, settings, settle } from "./setup.ts";
 
 function daemons() {
 	const counts = { opened: 0, exited: 0 };
-	const open: OpenDaemon = async (token, handlers) => {
+	const github: (string | undefined)[] = [];
+	const open = async (token: string, handlers: Parameters<OpenDaemon>[1], signedAs?: string) => {
 		const child = spawn(localDaemon(), ["serve", "--token", token], { stdio: ["pipe", "pipe", "ignore"] });
 		counts.opened += 1;
+		github.push(signedAs);
 		child.stdout.on("data", (data: Buffer) => handlers.onData(new Uint8Array(data)));
 		child.on("exit", () => {
 			counts.exited += 1;
 			handlers.onClose("the daemon exited");
 		});
-		return { send: (data) => void child.stdin.write(data), close: () => void child.stdin.end() };
+		return { send: (data: Uint8Array) => void child.stdin.write(data), close: () => void child.stdin.end() };
 	};
-	return { open, counts };
+	return { open, counts, github };
 }
 
 async function allExited(counts: { opened: number; exited: number }): Promise<void> {
@@ -99,6 +101,26 @@ export const checks: Check[] = [
 				} finally {
 					await runtime.close();
 				}
+			}),
+	],
+	[
+		"a bot's Linux sessions carry the phone's GitHub token to Linux, an empty one when there is none, and a background one leaves it as it is",
+		() =>
+			inWorkspace(async (workspace) => {
+				const { open, counts, github } = daemons();
+				const phone = linuxPhone(open, { workspace });
+				ok(await phone.folder("bot", { githubToken: "ghp_phone" }).exec("true", undefined, context));
+				await allExited(counts);
+				assert(github.length > 0 && github.every((value) => value === "ghp_phone"), `the folder's sessions passed ${JSON.stringify(github)}`);
+				github.length = 0;
+				await phone.workspace("bot", {}).list(join(workspace, "bot"));
+				await allExited(counts);
+				assert.deepEqual(github, [""]);
+				github.length = 0;
+				await phone.folders();
+				await allExited(counts);
+				assert.deepEqual(github, [undefined]);
+				assert(phone.describe("bot").includes("GH_TOKEN is a placeholder"));
 			}),
 	],
 	[

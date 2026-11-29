@@ -25,6 +25,7 @@ class LinuxService : Service() {
     private val running = HashMap<Int, Long>()
     private val watched = HashSet<IBinder>()
     private var instance = 0L
+    private var egress: EgressProxy? = null
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
@@ -53,7 +54,9 @@ class LinuxService : Service() {
         try {
             if (stdin == null || stdout == null) throw IOException("the session's pipes did not arrive")
             if (instance == 0L) instance = openInstance()
-            val process = spawn(data.getString(Wire.TOKEN).orEmpty(), stdin, stdout)
+            val proxy = egress ?: startEgress().also { egress = it }
+            if (data.containsKey(Wire.GITHUB)) proxy.token = data.getString(Wire.GITHUB)?.ifEmpty { null }
+            val process = spawn(data.getString(Wire.TOKEN).orEmpty(), Egress.env(proxy), stdin, stdout)
             running[session] = process
             thread(name = "linux-wait-$session") {
                 val reason = waited(process)
@@ -70,10 +73,10 @@ class LinuxService : Service() {
         }
     }
 
-    private fun spawn(token: String, stdin: ParcelFileDescriptor, stdout: ParcelFileDescriptor): Long {
+    private fun spawn(token: String, env: Array<String>, stdin: ParcelFileDescriptor, stdout: ParcelFileDescriptor): Long {
         val (errors, errorsIn) = ParcelFileDescriptor.createPipe()
         try {
-            val process = Native.spawn(instance, arrayOf(PI_ENV, "serve", "--token", token), null, null, stdin.fd, stdout.fd, errorsIn.fd)
+            val process = Native.spawn(instance, arrayOf(PI_ENV, "serve", "--token", token), env, null, stdin.fd, stdout.fd, errorsIn.fd)
             drain(errors, "linux.pi_env")
             return process
         } catch (error: IOException) {
@@ -81,6 +84,36 @@ class LinuxService : Service() {
             throw error
         } finally {
             errorsIn.close()
+        }
+    }
+
+    private fun startEgress(): EgressProxy {
+        val started = System.nanoTime()
+        val authority = KeyStoreAuthority()
+        val root = Egress.root(authority, File(filesDir, "linux/ca.pem"))
+        installCa(Egress.pem(root))
+        val proxy = Egress.start(authority, root)
+        Log.i(TAG, "linux.egress port=${proxy.port} ms=${(System.nanoTime() - started) / 1_000_000}")
+        return proxy
+    }
+
+    private fun installCa(pem: String) {
+        val (input, inputIn) = ParcelFileDescriptor.createPipe()
+        val (errors, errorsIn) = ParcelFileDescriptor.createPipe()
+        val process =
+            try {
+                Native.spawn(instance, arrayOf("/bin/sh", "-c", Egress.INSTALL), null, null, input.fd, errorsIn.fd, errorsIn.fd)
+            } finally {
+                input.close()
+                errorsIn.close()
+            }
+        drain(errors, "linux.ca")
+        try {
+            ParcelFileDescriptor.AutoCloseOutputStream(inputIn).use { it.write(pem.toByteArray()) }
+            val status = Native.waitFor(process, CA_WAIT_MS)
+            if (status != 0) throw IOException("the pi Linux CA did not install (status $status)")
+        } finally {
+            Native.release(process)
         }
     }
 
@@ -137,6 +170,8 @@ class LinuxService : Service() {
     }
 
     private fun stopAll() {
+        egress?.close()
+        egress = null
         if (instance == 0L) return
         val code = Native.close(instance)
         instance = 0L
@@ -178,5 +213,6 @@ class LinuxService : Service() {
         const val PI_ENV_ASSET = "public/pi-env/linux-arm64.bin.gzip"
         const val SIGKILL = 9
         const val KILL_AFTER_MS = 2_000L
+        const val CA_WAIT_MS = 10_000L
     }
 }

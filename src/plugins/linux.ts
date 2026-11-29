@@ -6,7 +6,7 @@ const Session = { session: Type.Integer() };
 export const Linux = definePlugin(
 	"Linux",
 	{
-		open: { args: Type.Object({ token: Type.String() }), result: Type.Object(Session) },
+		open: { args: Type.Object({ token: Type.String(), github: Type.Optional(Type.String()) }), result: Type.Object(Session) },
 		write: { args: Type.Object({ ...Session, data: Type.String() }) },
 		close: { args: Type.Object(Session) },
 	},
