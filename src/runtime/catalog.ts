@@ -131,14 +131,15 @@ export function builtinExtensions(deps: CatalogDeps): { extensions: Extension[];
 	const usable = extensions
 		.map((extension) => ({ extension, tools: extension.tools?.filter(installable) }))
 		.filter(({ tools }) => tools === undefined || tools.length > 0)
-		.map(({ extension, tools }) => ({
-			...extension,
-			tools: tools?.map((tool) => {
+		.map(({ extension, tools }) => {
+			if (tools === undefined) return extension;
+			const gatedTools = tools.map((tool) => {
 				const { effect, asks } = declared(tool);
 				if (effect === "screen") return gated(tool, (api) => openScreen(deps.actsAsUser, api.conversationId));
 				return asks ? gated(tool, (api, context) => obtain(asks, api, context)) : tool;
-			}),
-		}));
+			});
+			return { ...extension, tools: gatedTools };
+		});
 	return {
 		extensions: usable,
 		owners: new Map(usable.flatMap((extension) => (extension.tools ?? []).map((tool) => [tool.name, declared(tool).groups] as const))),

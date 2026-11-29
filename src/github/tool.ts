@@ -26,8 +26,8 @@ async function github(token: string, method: string, path: string, body?: unknow
 			"X-GitHub-Api-Version": "2022-11-28",
 			...(body === undefined ? {} : { "Content-Type": "application/json" }),
 		},
-		body: body === undefined ? undefined : JSON.stringify(body),
-		signal,
+		...(body === undefined ? {} : { body: JSON.stringify(body) }),
+		...(signal ? { signal } : {}),
 	});
 	const raw = await response.text();
 	const parsed = raw ? jsonOrText(raw) : null;

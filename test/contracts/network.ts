@@ -93,7 +93,7 @@ function answering(answers: Answer[] = [finished]) {
 }
 
 function ask(provider: Provider, model: Model<Api>, signal?: AbortSignal) {
-	return provider.streamSimple(model, normalizeContext({ messages: [] }), { signal }).result();
+	return provider.streamSimple(model, normalizeContext({ messages: [] }), signal ? { signal } : {}).result();
 }
 
 function within<T>(ms: number, what: string, work: Promise<T>): Promise<T> {

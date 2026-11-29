@@ -173,10 +173,10 @@ const usePhoneScreen = defineAppTool({
 		return call(args.screen, async (display, on) => {
 			const waits = await waiting(api, context, ACT_TOOL, on, steps);
 			const run = waits ? steps.slice(0, waits.at) : steps;
-			const reason = waits && `Step ${waits.at + 1} (${steps[waits.at]?.action}) did not run: ${waits.reason}`;
-			if (run.length === 0) return { waits: reason };
+			const stopped = waits ? { waits: `Step ${waits.at + 1} (${steps[waits.at]?.action}) did not run: ${waits.reason}` } : {};
+			if (run.length === 0) return stopped;
 			const snapshot = await PhoneScreen.act({ steps: run, screenshot: args.screenshot ?? false, ...(args.note === undefined ? {} : { note: args.note }), ...display });
-			return { snapshot, waits: reason };
+			return { snapshot, ...stopped };
 		});
 	},
 });

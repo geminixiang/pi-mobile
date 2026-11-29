@@ -17,6 +17,9 @@ export function oneOf<const T extends readonly string[]>(values: T, options?: TS
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; problem: string };
 
+// why: JSON.stringify and the bridge to native code drop a field that is undefined, so a value on its way into either may spell an optional field out as undefined
+export type Sparse<T> = T extends readonly unknown[] ? { [K in keyof T]: Sparse<T[K]> } : T extends object ? { [K in keyof T]: {} extends Pick<T, K> ? Sparse<T[K]> | undefined : Sparse<T[K]> } : T;
+
 const NOT_JSON = Symbol("not JSON");
 
 function jsonOrMarker(text: string): unknown {

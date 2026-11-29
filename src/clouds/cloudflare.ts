@@ -1,7 +1,7 @@
 import { type Static, Type } from "typebox";
 import { getJson } from "../net/http.ts";
 import { type AccessToken, cachedToken, type DeviceSignIn, pollDeviceFlow, refreshRotating, startDeviceFlow } from "../agent/oauth.ts";
-import { type Checked, check, checkJson, parse } from "../parse.ts";
+import { type Checked, check, checkJson, parse, type Sparse } from "../parse.ts";
 import { orLogged } from "pi-mobile-base/promise";
 import { DAY } from "pi-mobile-base/time";
 
@@ -102,7 +102,7 @@ export async function finishCloudflareSignIn(signIn: DeviceSignIn, signal: Abort
 		email: user?.result?.email,
 		account_id: account?.id,
 		account_name: account?.name,
-	} satisfies Static<typeof OAuthCredential>);
+	} satisfies Sparse<Static<typeof OAuthCredential>>);
 }
 
 export class CloudflareTokens {

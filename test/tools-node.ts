@@ -65,6 +65,7 @@ interface ToolInterface {
 }
 
 function interfaceOf(extension: string, tool: ToolRegistration): ToolInterface {
+	const loads = declarationOf(tool)?.loads;
 	return {
 		extension,
 		groups: declarationOf(tool)?.groups ?? null,
@@ -78,7 +79,7 @@ function interfaceOf(extension: string, tool: ToolRegistration): ToolInterface {
 		needs: (declarationOf(tool)?.needs ?? []).map(({ plugin, method }) => `${plugin}.${method}`),
 		outside: declarationOf(tool)?.outside ?? null,
 		sends: declarationOf(tool)?.sends === true,
-		...(declarationOf(tool)?.loads ? { loads: declarationOf(tool)?.loads } : {}),
+		...(loads ? { loads } : {}),
 	};
 }
 

@@ -89,7 +89,7 @@ export class Workplaces {
 	}
 
 	get network(): FolderNetwork {
-		return { githubToken: this.#settings.githubToken || undefined };
+		return this.#settings.githubToken ? { githubToken: this.#settings.githubToken } : {};
 	}
 
 	offers(id: string): boolean {

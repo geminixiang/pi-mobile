@@ -93,6 +93,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 工具和 app 呼叫的原生功能（Android 的 Kotlin plugin、iOS 的 Swift plugin）都在 `src/plugins/` 有一份 contract：每個方法的參數和回傳 schema，以及事件的 schema。它是兩個平台要照著實作的介面。
 
 - 一律用 `definePlugin`（`src/plugins/define.ts`）宣告，不直接用 `registerPlugin`（檢查會擋）。
+- 選填的參數可以直接傳 `undefined`（參數的型別是 `Sparse`，`src/parse.ts`）：Android 的 bridge 用 `JSON.stringify` 送參數（讀自 `@capacitor/android` 的 `native-bridge.js`），`undefined` 的欄位不會送出；iOS 直接 `postMessage` 整個物件，這裡假設結果一樣（沒有實測，但這些呼叫一直是這樣傳的）。
 - 回傳的資料在呼叫時用 contract 驗證一次，不符就丟出「`X.y`格式不符」的錯誤；事件不符就記一筆 `plugin.event_mismatch` 並略過。這支手機沒實作的方法，呼叫時丟「`X.y` is not available on this device」。
 - 哪些方法有實作，看 Capacitor 的 `PluginHeaders`，細到方法（`native.implements(method)`）；整個 plugin 有沒有，用 `native.has(name)`。
 - `test/plugins-node.ts`（在 `npm run check` 裡）掃 Kotlin 的 `@PluginMethod` 和 Swift 的 `pluginMethods`：contract 的每個方法 Android 都要有；兩個平台都不能有 contract 沒寫的方法；contract 和 iOS 已實作的方法記在 `test/plugins.snapshot.json`。改了 contract，或 iOS 多實作一個方法，都要 `--update`，並在「紀錄」寫一行。

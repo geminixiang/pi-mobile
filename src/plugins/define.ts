@@ -1,6 +1,6 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from "@capacitor/core";
 import { type Static, type TObject, type TSchema, Type } from "typebox";
-import { check, parse } from "../parse.ts";
+import { check, parse, type Sparse } from "../parse.ts";
 import { log } from "pi-mobile-base/log";
 
 const PluginHeaders = Type.Array(Type.Object({ name: Type.String(), methods: Type.Array(Type.Object({ name: Type.String() })) }));
@@ -56,7 +56,7 @@ export interface PluginMethod {
 	readonly opens?: "screen";
 }
 
-type Args<C extends MethodContract> = {} extends Static<C["args"]> ? [args?: Static<C["args"]>] : [args: Static<C["args"]>];
+type Args<C extends MethodContract> = {} extends Static<C["args"]> ? [args?: Sparse<Static<C["args"]>>] : [args: Sparse<Static<C["args"]>>];
 type Result<C extends MethodContract> = C["result"] extends TSchema ? Static<C["result"]> : void;
 type Call<C extends MethodContract> = ((...args: Args<C>) => Promise<Result<C>>) & PluginMethod;
 

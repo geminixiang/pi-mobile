@@ -55,6 +55,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 |---|---|
 | No comments except `// why:` | `test/no-comments.ts` |
 | Strict TypeScript: `strict`, no unused locals or parameters, every path returns, no switch fallthrough, `override` written out, an index into an array or record may be `undefined`, side-effect imports resolve, nothing unreachable | `tsconfig.json` |
+| An optional field is left out, not `undefined`, outside `NOT_YET_EXACT` | `test/exact-optional.ts` |
 | App entries reach every `src/` file; another file uses every export (`src/shims/` mirror Node) | `test/code-rules.ts` |
 | No `any`, `!`, `<T>` cast or swallowed catch; an `as` has a `// why:` line right above it | `test/code-rules.ts` |
 | Tools defined with `defineAppTool`, in the catalog, a toolset, the tool list, the snapshot | `test/tools-node.ts` |
@@ -70,12 +71,12 @@ Finishing the task is half the job; the other half is leaving the design better 
 | Every schedule kind and activity in `src/triggers/plugin.ts` is read by the Android side (`Schedule.kt`, `ActivityTrigger.kt`) | `test/plugins-node.ts` |
 | Every native call in a tool file is in its tools' `needs` or checked with `native.implements` first | `test/tools-node.ts` |
 | A tool that needs a native method marked `opens: "screen"` declares `effect: "screen"`, and only the catalog calls `openScreen` | `test/tools-node.ts`, `test/code-rules.ts` |
-| A WebView is created only by `WebPages.create(context, profile)`: one on pi's profile shares pi's renderer, so a spinning page freezes pi | `test/code-rules.ts` |
+| A WebView is created only by `WebPages.create(context, profile)` | `test/code-rules.ts` |
 | Only the phone screen code reaches the accessibility service; only `openScreen` and `keepAlive.ts` read `App.getState` | `test/code-rules.ts` |
 | Short ids come from `randomHex`, waits from `sleep`, two-digit padding from `pad`, minutes from `MINUTE`, a sort by an optional time from `soonest`: no `randomUUID().slice`, `setTimeout(resolve`, `padStart(2, "0")` or `60_000` outside their owners; JSON through `src/parse.ts`, base64 through `src/encoding.ts` | `test/code-rules.ts` |
 | A background job's agent name is made and read only in `src/jobs/background.ts` (`jobAgent`, `isJob`, `jobIdOf`); a path's last part is `baseName`, an HTML file is `isHtml` (`src/mime.ts`) | `test/code-rules.ts` |
 | No effect hook, timer outside `pi-mobile-base/time`, ref callback with dependencies or constant `useSyncExternalStore` snapshot (docs/effects.md) | `test/code-rules.ts` |
-| Removing a bot retires every doc kept per bot | `test/code-rules.ts` |
+| Removing a bot retires every per-bot doc | `test/code-rules.ts` |
 | Only `src/agent/bots.ts` and the runtime touch the bot index (`BotIndex`); others read live bots with `botsIn` or `runtime.bots()` | `test/code-rules.ts` |
 | Every prompt section is an `appSection` within its budget, even in a crowded app; the prompt fits `PROMPT_BUDGET` and matches its snapshot | `test/code-rules.ts`, `test/prompt.ts` |
 | Only `src/triggers/` touches the schedules (`TriggerDoc`; others use `triggersOf`, `editTriggers`), only `src/items/` and the trigger runner touch the items (`ItemDoc`) | `test/code-rules.ts` |

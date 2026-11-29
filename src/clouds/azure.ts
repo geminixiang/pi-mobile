@@ -1,7 +1,7 @@
 import { type Static, Type } from "typebox";
 import { getJson } from "../net/http.ts";
 import { type AccessToken, type DeviceSignIn, jwtPayload, pollDeviceFlow, refreshRotating, startDeviceFlow, cachedToken } from "../agent/oauth.ts";
-import { type Checked, checkJson, parse } from "../parse.ts";
+import { type Checked, checkJson, parse, type Sparse } from "../parse.ts";
 
 const LOGIN = "https://login.microsoftonline.com";
 const CLIENT_ID = "04b07795-8ddb-461a-bbee-02f9e1bf7b46";
@@ -62,7 +62,7 @@ export async function finishAzureSignIn(signIn: DeviceSignIn, signal: AbortSigna
 		username: claims.preferred_username ?? claims.upn,
 		subscription_id: subscription?.subscriptionId,
 		subscription_name: subscription?.displayName,
-	} satisfies AzureCredential);
+	} satisfies Sparse<AzureCredential>);
 }
 
 export class AzureTokens {

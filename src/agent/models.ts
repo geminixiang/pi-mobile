@@ -112,8 +112,9 @@ export async function fetchModelIds(baseUrl: string, apiKey: string, signal?: Ab
 					throw new Error(`連不到 ${new URL(url).host}：Tailscale 要連著${tailscaleHint(ios)}`, { cause: error });
 				})
 			: request;
-	const first = await reach(fetch(url, { headers, signal }));
-	const response = first.status === 401 || first.status === 403 ? await fetch(url, { headers: anthropicHeaders(apiKey), signal }) : first;
+	const abort = signal ? { signal } : {};
+	const first = await reach(fetch(url, { headers, ...abort }));
+	const response = first.status === 401 || first.status === 403 ? await fetch(url, { headers: anthropicHeaders(apiKey), ...abort }) : first;
 	if (!response.ok) throw new Error(`GET /v1/models: HTTP ${response.status}`);
 	const body = parse(ModelList, await response.json(), "GET /v1/models");
 	return [...new Set((body.data ?? []).map((model) => model.id))].sort();
