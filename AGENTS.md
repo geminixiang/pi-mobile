@@ -10,7 +10,7 @@ Android app (Capacitor + React) running a pi-durable agent on the phone. See doc
 - Code carries no comments, in any language: a comment marks a design flaw or a hidden bug. Make names, types, and
   structure say it; a reason that still needs words goes in `docs/`. The one exception is a constraint the code cannot
   express and the reader cannot guess (an OS quirk, a wire format, a measured limit), written as `// why: …` in one or
-  two lines; `npm run check` fails on any other comment and counts the `why:` ones.
+  two lines.
 - Look before you leap (LBYL): check the precondition (it exists, is permitted, is available, parses) before acting.
   A failure no check can foresee (network, native I/O) surfaces to the user or becomes a named outcome; never
   swallow it with `catch(() => undefined)`.
@@ -101,5 +101,6 @@ Finishing the task is half the job; the other half is leaving the design better 
 | The resume protocol delivers every input and output exactly once and in order or ends with a named failure, and the phone gives up before the computer lets a session go (an exhaustive model, which must also catch the known bugs) | `test/resume-model.ts` |
 | The computer-side host passes `go vet` and its tests | `npm run check:host`, part of `npm run check` |
 | A commit that changes a `.tsx` or `.css` in `src/`/`packages/` has an `Evidence:` line (screenshots before and after, perf numbers, or `none, <why>`), checked for commits not yet on `origin/main` | `test/evidence.ts` |
+| The app bundles, each Node builtin shimmed or listed | `test/bundle.ts` |
 | `npm run check` passes on every push to main and on every PR | `.github/workflows/check.yml` |
 | LBYL, errors as values, store a value once, rule of three, one way to do a task; a fix comes with a test that fails on the old code; structure red flags, 對未來的影響 | review only |
