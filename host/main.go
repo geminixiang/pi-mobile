@@ -184,11 +184,11 @@ func info(w http.ResponseWriter, r *http.Request) {
 		"name":    name,
 		"dnsName": strings.TrimSuffix(st.Self.DNSName, "."),
 		"daemons": daemons(),
-		"engines": engines(r.Context()),
+		"engines": availableContainerCommands(r.Context()),
 	})
 }
 
-func engines(ctx context.Context) []string {
+func availableContainerCommands(ctx context.Context) []string {
 	names := []string{"docker", "podman", "nerdctl"}
 	found := make([]bool, len(names))
 	var wait sync.WaitGroup
@@ -471,7 +471,7 @@ func printStatus() int {
 		return 1
 	}
 	found := "none"
-	if names := engines(context.Background()); len(names) > 0 {
+	if names := availableContainerCommands(context.Background()); len(names) > 0 {
 		found = strings.Join(names, ", ")
 	}
 	name := shortName(st.Self.DNSName)

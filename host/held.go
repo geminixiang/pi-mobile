@@ -83,10 +83,10 @@ func (h *held) apply(next link, effects []effect) {
 			h.replay(e)
 		}
 	}
-	h.armGrace()
+	h.updateExpiryTimer()
 }
 
-func (h *held) armGrace() {
+func (h *held) updateExpiryTimer() {
 	until, waiting := graceOf(h.link)
 	if !waiting {
 		if h.grace != nil {
@@ -108,7 +108,7 @@ func (h *held) expire() {
 }
 
 func (h *held) replay(e replay) {
-	log.Printf("held session attached again; %d messages to resend", h.sent.end()-e.have)
+	log.Printf("The session reattached. There are %d messages to resend.", h.sent.end()-e.have)
 	resume, _ := json.Marshal(map[string]int{"received": h.received})
 	if err := writeMessage(e.to.conn, e.to.ctx, message{text: true, data: resume}); err != nil {
 		h.dropped(e.to.conn)
@@ -124,7 +124,7 @@ func (h *held) replay(e replay) {
 
 func (h *held) dropped(conn *websocket.Conn) {
 	if h.attachedTo(conn) {
-		log.Printf("held session detached; keeping its command for %s", holdFor)
+		log.Printf("The session detached. The command will be kept for %s.", holdFor)
 	}
 	h.apply(onDrop(h.link, conn, time.Now().Add(holdFor)))
 }

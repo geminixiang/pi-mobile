@@ -100,26 +100,26 @@ function lineReader(onLine: (line: string) => void): (data: Uint8Array) => void 
 type BridgeLink = { kind: "starting" } | { kind: "open"; channel: CommandChannel } | { kind: "stopped" };
 
 export class ContainerHost {
-	readonly #engine: string;
+	readonly #command: string;
 	readonly #client: CommandClient;
 	readonly #home: string;
 	#prepared: string | undefined;
 	#arch: "x64" | "arm64" | undefined;
 
-	constructor(engine: string, client: CommandClient, home: string) {
-		this.#engine = engine;
+	constructor(command: string, client: CommandClient, home: string) {
+		this.#command = command;
 		this.#client = client;
 		this.#home = home;
 	}
 
-	async #engineOutput(args: string, input?: Uint8Array): Promise<string> {
-		const result = await this.#client.run(`${this.#engine} ${args}`, input);
-		if (result.code !== 0) throw new Error(`${this.#engine} ${args.split(" ")[0]}: ${result.stderr.trim() || `exit ${result.code}`}`);
+	async #commandOutput(args: string, input?: Uint8Array): Promise<string> {
+		const result = await this.#client.run(`${this.#command} ${args}`, input);
+		if (result.code !== 0) throw new Error(`${this.#command} ${args.split(" ")[0]}: ${result.stderr.trim() || `exit ${result.code}`}`);
 		return result.stdout.trim();
 	}
 
 	async #outputIfSucceeds(args: string): Promise<string | undefined> {
-		const result = await this.#client.run(`${this.#engine} ${args}`);
+		const result = await this.#client.run(`${this.#command} ${args}`);
 		return result.code === 0 ? result.stdout.trim() : undefined;
 	}
 
@@ -129,9 +129,9 @@ export class ContainerHost {
 	}
 
 	async ensureImages(onProgress: (detail: string) => void): Promise<void> {
-		const engineArch = arch((await this.#outputIfSucceeds("info --format '{{.Architecture}}'")) ?? "") ?? arch((await this.#outputIfSucceeds("info --format '{{.Host.Arch}}'")) ?? "");
-		if (!engineArch) throw new Error(`讀不到 ${this.#engine} 的架構`);
-		await this.#buildUnlessCurrent(SANDBOX_IMAGE, { Dockerfile: sandboxDockerfile }, onProgress, daemon("linux", engineArch));
+		const commandArch = arch((await this.#outputIfSucceeds("info --format '{{.Architecture}}'")) ?? "") ?? arch((await this.#outputIfSucceeds("info --format '{{.Host.Arch}}'")) ?? "");
+		if (!commandArch) throw new Error(`讀不到 ${this.#command} 的架構`);
+		await this.#buildUnlessCurrent(SANDBOX_IMAGE, { Dockerfile: sandboxDockerfile }, onProgress, daemon("linux", commandArch));
 		await this.#buildUnlessCurrent(EGRESS_IMAGE, EGRESS_FILES, onProgress);
 	}
 
@@ -159,7 +159,7 @@ export class ContainerHost {
 				if (line) onProgress(`${name}：${line.slice(0, 80)}`);
 			};
 			this.#client
-				.exec(`${this.#engine} build -t ${name} --label dev.pi-mobile.hash=${hash} ${shellQuote(dir)} 2>&1`, {
+				.exec(`${this.#command} build -t ${name} --label dev.pi-mobile.hash=${hash} ${shellQuote(dir)} 2>&1`, {
 					onStdout: take,
 					onExit: (code) => resolve({ code, tail }),
 				})
@@ -173,14 +173,14 @@ export class ContainerHost {
 			throw lost("容器還沒準備好：打開設定 › 電腦，等它準備完成");
 		}
 		await this.#buildUnlessCurrent(EGRESS_IMAGE, EGRESS_FILES, (detail) => log.info("egress.build", { detail }));
-		const image = await this.#engineOutput(`image inspect -f '{{.Id}}' ${EGRESS_IMAGE}`);
-		if (!(await this.#outputIfSucceeds(`network inspect ${NETWORK} --format '{{.Name}}'`))) await this.#engineOutput(`network create ${NETWORK}`);
+		const image = await this.#commandOutput(`image inspect -f '{{.Id}}' ${EGRESS_IMAGE}`);
+		if (!(await this.#outputIfSucceeds(`network inspect ${NETWORK} --format '{{.Name}}'`))) await this.#commandOutput(`network create ${NETWORK}`);
 		const current = (await this.#outputIfSucceeds(`inspect -f '{{.Image}} {{.State.Running}}' ${EGRESS}`)) ?? "";
 		const [imageId, running] = current.split(" ");
 		if (imageId !== image || running !== "true") {
-			if (current) await this.#engineOutput(`rm -f ${EGRESS}`);
+			if (current) await this.#commandOutput(`rm -f ${EGRESS}`);
 			const secret = randomHex(24);
-			await this.#engineOutput(
+			await this.#commandOutput(
 				[
 					"run -d",
 					`--name ${EGRESS}`,
@@ -212,10 +212,10 @@ export class ContainerHost {
 			const stopPinging = every(BRIDGE_PING_MS, () => send({ type: "ping" }));
 			const ended = new Promise<void>((resolve) => {
 				void this.#client
-					.exec(`${this.#engine} exec -i ${EGRESS} python3 /egress/bridge.py`, {
+					.exec(`${this.#command} exec -i ${EGRESS} python3 /egress/bridge.py`, {
 						onStdout: lineReader((line) => void this.#onBridge(line, credentials, send)),
 						onExit: (code) => {
-							if (code === 3) log.warn("sandbox.bridge_busy", { engine: this.#engine });
+							if (code === 3) log.warn("sandbox.bridge_busy", { engine: this.#command });
 							if (link.kind === "open") link = { kind: "starting" };
 							resolve();
 						},
@@ -233,7 +233,7 @@ export class ContainerHost {
 			let delay = 1000;
 			while (!stopped()) {
 				const started = Date.now();
-				await orLogged(run(), "egress.bridge_ended", undefined, { engine: this.#engine });
+				await orLogged(run(), "egress.bridge_ended", undefined, { engine: this.#command });
 				if (stopped()) return;
 				delay = Date.now() - started > 30_000 ? 1000 : Math.min(delay * 2, 30_000);
 				await sleep(delay);
@@ -272,10 +272,10 @@ export class ContainerHost {
 		const [state, id = ""] = (await this.#outputIfSucceeds(`inspect -f '{{.State.Running}} {{.Id}}' ${CONTAINER}`))?.split(" ") ?? [];
 		if (state === "true") return id;
 		if (state === "false") {
-			await this.#engineOutput(`start ${CONTAINER}`);
+			await this.#commandOutput(`start ${CONTAINER}`);
 			return id;
 		}
-		return this.#engineOutput(
+		return this.#commandOutput(
 			[
 				"run -d",
 				`--name ${CONTAINER}`,
@@ -293,7 +293,7 @@ export class ContainerHost {
 
 	async #prepare(id: string, ca: string, piEnv: Daemon): Promise<void> {
 		if (this.#prepared === id) return;
-		await this.#engineOutput(
+		await this.#commandOutput(
 			`exec -i ${CONTAINER} sh -c ${shellQuote(
 				`cat > /tmp/pi-egress.crt && if ! cmp -s /tmp/pi-egress.crt ${CA_PATH}; then mv /tmp/pi-egress.crt ${CA_PATH} && update-ca-certificates >/dev/null 2>&1; else rm /tmp/pi-egress.crt; fi`,
 			)}`,
@@ -301,7 +301,7 @@ export class ContainerHost {
 		);
 		const present = await this.#outputIfSucceeds(`exec ${CONTAINER} sha256sum ${DAEMON}`);
 		if (present?.split(" ")[0] !== piEnv.sha) {
-			await this.#engineOutput(
+			await this.#commandOutput(
 				`exec -i ${CONTAINER} sh -c ${shellQuote(`cat > ${DAEMON}.new && chmod 755 ${DAEMON}.new && mv ${DAEMON}.new ${DAEMON}`)}`,
 				await piEnv.bytes(),
 			);
@@ -313,7 +313,7 @@ export class ContainerHost {
 		return async (token, handlers) => {
 			const ca = await this.#ensureEgress();
 			const id = await this.#ensure();
-			this.#arch ??= arch(await this.#engineOutput(`exec ${CONTAINER} uname -m`));
+			this.#arch ??= arch(await this.#commandOutput(`exec ${CONTAINER} uname -m`));
 			if (!this.#arch) throw lost("讀不到 sandbox 的架構");
 			await this.#prepare(id, ca, daemon("linux", this.#arch));
 			const env = Object.entries({ ...SANDBOX_ENV, ...serviceEnv() })
@@ -321,7 +321,7 @@ export class ContainerHost {
 				.join(" ");
 			let stderr = "";
 			const channel = await this.#client.exec(
-				`exec ${this.#engine} exec -i -w /workspace ${env} ${CONTAINER} ${DAEMON} serve --token ${token}`,
+				`exec ${this.#command} exec -i -w /workspace ${env} ${CONTAINER} ${DAEMON} serve --token ${token}`,
 				{
 					onStdout: handlers.onData,
 					onStderr: (data) => {

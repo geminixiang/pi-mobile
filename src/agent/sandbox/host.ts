@@ -48,16 +48,16 @@ export class HostSandbox implements Sandbox {
 
 	constructor(host: PairedHost, mode: HostMode, credentials: Credentials) {
 		this.host = host;
-		const engine = mode === "container" ? host.engine : undefined;
-		this.direct = !engine;
+		const command = mode === "container" ? host.engine : undefined;
+		this.direct = !command;
 		const onLog = (text: string) => log.warn("sandbox.daemon_output", { host: host.name, text });
 		const onStatus = (status: ConnectionStatus) => {
 			this.#status = status;
 			log.info("host.connection", { host: host.name, mode, status: status.kind, ...(status.kind === "lost" ? { reason: status.reason } : {}) });
 			for (const listener of this.#listeners) listener(status);
 		};
-		if (engine) {
-			const containers = new ContainerHost(engine, new HostCommands(host), host.home);
+		if (command) {
+			const containers = new ContainerHost(command, new HostCommands(host), host.home);
 			this.#startBridge = () => containers.bridge(credentials);
 			const serviceEnv = () => Object.assign({}, ...Object.values(credentials.minted).map((service) => service.env));
 			const connection = new PhoneConnection({ open: containers.opener(serviceEnv), onLog, onStatus });
