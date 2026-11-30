@@ -12,7 +12,7 @@ Android app (Capacitor + React) running a pi-durable agent on the phone. See doc
   express and the reader cannot guess (an OS quirk, a wire format, a measured limit), written as `// why: …` in one or
   two lines.
 - Look before you leap (LBYL): check the precondition (it exists, is permitted, is available, parses) before acting.
-  A failure no check can foresee (network, native I/O) surfaces to the user or becomes a named outcome; never
+  A failure no check can foresee (network, native I/O) reaches the user or becomes a named outcome; never
   swallow it with `catch(() => undefined)`.
 - Validate an unknown value once, at the boundary that owns it (`src/parse.ts`), and pass typed values inward; do not re-check what a type or schema already guarantees. No `any`; `as` only for `as const` and a narrowing TypeScript cannot express otherwise, never in place of validation; `as unknown as` only where a library's nominal type forces it, in one named function with its `why:`.
 - Split code by responsibility, not by size. Do not extract a helper used once; inline a value used once. A function reads as its happy path, with early returns instead of `else` and `const` instead of reassignment; supporting details go in named helpers below it only when they name a real concept.
@@ -41,7 +41,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 - Before designing a screen or a feature, write its core purpose first (what the user gets done, which steps it saves) and cut every element that does not serve it; the user shares references they like, and what was learned from each is in `docs/research/references.md`: read it first, and add to it.
 - Before adding to an existing design, ask: if this requirement had been there from day one, what would we build? Aim the change at that, delivered in small steps; do not bolt a special case onto the nearest function.
 - Check what you touch and what you add for these red flags, and remove the ones you add:
-  - one task done two ways (a check in TS and again in each native plugin, two ways to open a screen);
+  - one task done two ways, e.g. a check in TS and in each native plugin or two ways to open a screen;
   - a module's internals used from outside it (another plugin reading `PhoneScreenService`);
   - a list kept in sync by hand (names repeated in code, docs, and tests);
   - one state or decision owned by more than one place;
