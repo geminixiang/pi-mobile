@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join, normalize } from "node:path";
 import { checkedFiles } from "./no-comments.ts";
 
 // why: release notes record their day, so a file they name may since be gone
@@ -18,6 +18,13 @@ const BUILT = ["android/app/build/", "ios/App/build/", "test/perf/out/"];
 
 const files = checkedFiles();
 const ROOTS = new Set(files.filter((file) => file.includes("/")).map((file) => file.split("/")[0] ?? ""));
+const FOLDERS = new Set(files.flatMap((file) => file.split("/").slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join("/"))));
+const TRACKED = new Set(files);
+
+function inRepo(path: string): boolean {
+	const clean = normalize(path).replace(TRAILING_SLASH, "");
+	return TRACKED.has(clean) || FOLDERS.has(clean);
+}
 const FENCE = "```";
 const CODE = /`([^`\n]+)`/g;
 const LINK = /\]\(([^)\s]+)\)/g;
@@ -25,6 +32,7 @@ const SPACES = /\s+/;
 const NOT_ONE_PATH = /[*<>{}$…|=]/;
 const PATH = /^[\w@.+/-]+/;
 const TRAILING_DOTS = /\.+$/;
+const TRAILING_SLASH = /\/$/;
 
 function pathsIn(text: string): string[] {
 	return text
@@ -52,8 +60,8 @@ function namedIn(file: string): Named[] {
 			const paths = fences.open ? pathsIn(text) : [...text.matchAll(CODE)].flatMap(([, code = ""]) => pathsIn(code));
 			const links = fences.open ? [] : linksIn(text);
 			return [
-				...paths.map((path) => ({ file, line: index + 1, path, found: existsSync(path) || existsSync(join(dirname(file), path)) })),
-				...links.map((path) => ({ file, line: index + 1, path, found: existsSync(join(dirname(file), path)) })),
+				...paths.map((path) => ({ file, line: index + 1, path, found: inRepo(path) || inRepo(join(dirname(file), path)) })),
+				...links.map((path) => ({ file, line: index + 1, path, found: inRepo(join(dirname(file), path)) })),
 			];
 		});
 }
