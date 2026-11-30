@@ -20,8 +20,8 @@
 
 calc、settings、textedit 各跑兩次（Mac mini M4、macOS 27），對比 `computer-use-mcp` 1.8.0 與自寫 `pi-mobile mcp computer`（全部答對）：
 
-- **GPT 6.1 Sol**：秒數 57→29（calc）、61→28（settings）、105→29（textedit）；呼叫 8→4、8→4、15→4.5；輸入 tokens 少 40–60%（原本 83k–373k，自寫約 41k）。
-- **Claude Opus 5.5**：秒數 40→14、41→24、42→24；呼叫 6→3、7→4、5→4。
+- **GPT 6.1 Sol**：calc、settings、textedit 分別從 57、61、105 秒降到 29、28、29 秒，呼叫次數分別從 8、8、15 降到 4、4、4.5；輸入 tokens 少 40–60%（原本 83k–373k，自寫約 41k）。
+- **Claude Opus 5.5**：秒數依序從 40、41、42 降到 14、24、24；呼叫次數從 6、7、5 降到 3、4、4。
 - **截圖**：`screencapture -x -m -t jpg` 75 ms（PNG 257 ms），縮至長邊 1,280 JPEG 品質 70 約 90 KB；工具定義 1,569 字元（對照 4,108）。
 
 ### 2. 合成表單 30 次 A/B 與四桌面重跑（2026-10-24、11-11）
@@ -37,7 +37,7 @@ calc、settings、textedit 各跑兩次（Mac mini M4、macOS 27），對比 `co
 | 成功 | 14/15 | 15/15 | 1 次漏填備註 |
 
 - **Schema microbenchmark**（tiktoken 0.14.0，MCP `tools/list` canonical JSON）：pi-mobile 404 vs 對照 899 o200k_base tokens（−55.1%）；cl100k_base 382 vs 893（−57.2%）。2026-11-11 多螢幕 `display` 參數後為 452 o200k_base tokens。
-- **漏填備註修補（2026-10-24）**：Chrome/macOS 原生 `<select>` 關閉動畫吞掉緊接點擊，文字落進 `SELECT` 而非 `TEXTAREA`。`act` 在明確的 `return/enter/esc` 後若還有下一步改等 400 ms（一般步驟仍 60 ms），失敗即停並附現場截圖。固定重播 **0/10 → 10/10**，訂單任務 **4/5 → 5/5**（中位 input 63,186 → 51,279，平均 66,182.8 → 67,117.2，不宣稱省 token）。不是完整的 UI-idle 偵測；對 Chrome 原生選單 `AXFocusedUIElement` 回空值故未採用。
+- **漏填備註修補（2026-10-24）**：Chrome/macOS 原生 `<select>` 關閉動畫吞掉緊接點擊，文字落進 `SELECT` 而非 `TEXTAREA`。`act` 在明確的 `return/enter/esc` 後若還有下一步改等 400 ms（一般步驟仍 60 ms），失敗即停並附現場截圖。固定重播從 0/10 提高到 10/10，訂單任務從 4/5 提高到 5/5。輸入 token 的中位數從 63,186 降到 51,279，但平均從 66,182.8 升到 67,117.2，因此不能說省了 token。不是完整的 UI-idle 偵測；對 Chrome 原生選單 `AXFocusedUIElement` 回空值故未採用。
 - **2026-11-11 四桌面重跑（僅 pi-mobile，各 15 次）**：macOS 15/15（1,135,546 tokens，未快取 384,068）、Windows 11 15/15（863,441 / 323,798）、Linux X11 15/15（841,826 / 310,247）、Linux Wayland 15/15（847,444 / 304,769），中位 48–54 秒、10–11 呼叫。網頁實務應走 CDP，這批僅用於對照 MCP 成本。
 
 ### 3. 四桌面原生 App 60 次量測與文字優先改進（2026-11-11）
@@ -49,11 +49,11 @@ calc、settings、textedit 各跑兩次（Mac mini M4、macOS 27），對比 `co
   - 一張 1280×720 截圖約 1,156 tokens（含約 50 tokens 文字）。
   - **舊截圖佔輸入 tokens 82.6%（原生）／ 87.3%（網頁）**，系統與工具說明 13.4%，文字歷史 4%，輸出 1.6%。總 tokens 約 `n×556 + 1,203×n(n−1)/2`（呼叫翻倍、tokens 約變四倍）。
   - 時間 81–84% 在模型（約 4.0 秒模型＋1.4 秒工具／次）。
-- **加上「焦點欄位資訊＋等待焦點可輸入」後（macOS 15 次 A/B）**：15/15，呼叫 85 → **74（−13%）**，tokens 347,264 → **258,209（−26%）**，秒數 495 → **380（−23%）**。Finder 原本 `cmd+shift+n` 後名稱欄要 312–360 ms 才拿到焦點（4/5 次），60 ms 就貼字導致變成剪輯檔；等焦點後 0 次發生。
+- **加上「焦點欄位資訊＋等待焦點可輸入」後（macOS 15 次 A/B）**：15/15，呼叫從 85 次降到 74 次（−13%），token 從 347,264 降到 258,209（−26%），耗時從 495 秒降到 380 秒（−23%）。Finder 原本 `cmd+shift+n` 後名稱欄要 312–360 ms 才拿到焦點（4/5 次），60 ms 就貼字導致變成剪輯檔；等焦點後 0 次發生。
 - **改成「無障礙樹文字為主、截圖為備案」後（每平台 15 次，系統提示未改）**：
-  - **macOS**：15/15，tokens 248,935 → **163,837（−34%）**，秒數 354 → 340，圖從每題 2–8 張降到 0–2 張。
-  - **Linux X11**：15/15，tokens 268,888 → **158,326（−41%）**，秒數 374 → 319。GTK4 格子無 AT-SPI 動作且 `GetExtents` 回 0，第一版雙擊開不了資料夾（tokens 飆到 325,928）；改成「選取再按 return」並列出後面視窗後，files 每次 6 呼叫、0 張圖。
-  - **Windows 11（垂直第二螢幕，主螢幕播影片）**：截圖版 11/15（258,364 tokens、425 秒）→ 文字版 **15/15**（252,695 tokens、344 秒；editor 1/5 → 5/5）。元件清單原讀前景視窗抓到主螢幕瀏覽器（9k 字），改讀目標螢幕最上層視窗並替文件元件附最後幾行後修復。
+  - **macOS**：15/15，token 從 248,935 降到 163,837（−34%），耗時從 354 秒降到 340 秒，圖從每題 2–8 張降到 0–2 張。
+  - **Linux X11**：15/15，token 從 268,888 降到 158,326（−41%），耗時從 374 秒降到 319 秒。GTK4 格子無 AT-SPI 動作且 `GetExtents` 回 0，第一版雙擊開不了資料夾（tokens 飆到 325,928）；改成「選取再按 return」並列出後面視窗後，files 每次 6 呼叫、0 張圖。
+  - **Windows 11（垂直第二螢幕，主螢幕播影片）**：截圖版通過 11/15（258,364 tokens、425 秒），文字版通過 15/15（252,695 tokens、344 秒）。其中 editor 從 1/5 提高到 5/5。元件清單原讀前景視窗抓到主螢幕瀏覽器（9k 字），改讀目標螢幕最上層視窗並替文件元件附最後幾行後修復。
 - **各平台無障礙樹成本**：macOS Finder 183 節點 64–85 ms / 672 tokens（150 檔全部讀 5.4k tokens / 550 ms，改 `AXVisibleRows` 僅 18 列 / 24 ms），TextEdit 49 tokens（實測）；Linux AT-SPI2 gnome-text-editor 116 tokens / 23–32 ms、Nautilus 4 檔 350 / 200 檔 492 tokens（GTK4 虛擬化只露 16 格，實測）；Windows UIA Explorer 220 節點約 180 ms（讀自 agent-desktop）。
 
 ## 試過但不划算的方案
@@ -69,7 +69,7 @@ calc、settings、textedit 各跑兩次（Mac mini M4、macOS 27），對比 `co
 
 - **macOS**：
   - `AXUIElementCreateSystemWide()` 的 `AXFocusedUIElement` 在背景程式回 `-25204`，須從最前視窗的 app pid 查詢（實測）。
-  - `AXSelectedText` 可直接寫中文（4 次 15.8 ms），但 Finder 名稱欄設 `AXValue` 回報成功卻沒改名——直接寫入都須讀回確認、失敗退回貼上（實測）。
+  - `AXSelectedText` 可直接寫中文（4 次 15.8 ms），但 Finder 名稱欄設 `AXValue` 實測回報成功卻沒改名。因此直接寫入都要讀回確認，失敗就改用貼上。
   - 選單與彈出選單不在視窗樹裡（未做）。
 - **Linux（X11 / Wayland）**：
   - **Wayland 空剪貼簿當機（實測）**：剪貼簿為空時讀取會讓 `xdg-desktop-portal-gnome` 48 當掉，之後到重登前皆回 `Invalid state`、中文無法輸入；portal 又會丟失工作階段開始時的擁有者，host 須追蹤 `SelectionOwnerChanged`，僅確定別人擁有文字時才讀。
@@ -86,5 +86,5 @@ calc、settings、textedit 各跑兩次（Mac mini M4、macOS 27），對比 `co
 ## 還沒做的最佳化候選
 
 - **歷史只留最新 1–3 張截圖（分批剪）**：用原生 app 紀錄模擬可省輸入 tokens **−57%**（含快取約 **−46%**）；注意 Claude 5.5 系列在客戶端刪舊圖會破壞後續 thinking block，須改用 server 端 tool-result clearing 或 `prefix_mismatch_behavior:"drop_block"`。
-- **截圖長邊 1,280 → 1,024 或只截前景視窗**（`screencapture -l` 61 ms / 34 KB vs 全螢幕 179 ms / 87 KB，但看不到選單／彈出框；清單一列約 14 px，須實測準確度）；`zoom` 裁切放大（Anthropic 實測格線／切塊無穩定提升）。
+- 將截圖長邊從 1,280 縮到 1,024，或只截前景視窗（`screencapture -l` 61 ms / 34 KB vs 全螢幕 179 ms / 87 KB，但看不到選單／彈出框；清單一列約 14 px，須實測準確度）；`zoom` 裁切放大（Anthropic 實測格線／切塊無穩定提升）。
 - **Windows 剪貼簿延遲通知**（`WM_RENDERFORMAT`）與待實機驗證項目：注音開著時 `SetValue`、Win11 檔案總管分頁對應資料夾、host 開的視窗能否拿到前景。

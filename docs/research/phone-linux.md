@@ -19,12 +19,12 @@
 
 | 專案 | 授權 | 跑什麼 | 要不要 SharedArrayBuffer | 網路 | 判斷 |
 |---|---|---|---|---|---|
-| [v86](https://github.com/copy/v86) | BSD-2，23.7k 星，2026-10-30 | 完整的 32 位元 x86 Linux（Alpine 有 `apk`），x86→wasm JIT | 不用（推論：單執行緒） | 模擬網卡，後端可接 `wisp`、`wsproxy`、`fetch` | **唯一可能兩邊都能跑的完整 Linux**；沒有 x86_64，速度遠低於原生 |
+| [v86](https://github.com/copy/v86) | BSD-2，23.7k 星，2026-10-30 | 完整的 32 位元 x86 Linux（Alpine 有 `apk`），把 x86 即時編譯成 wasm | 不用（推論：單執行緒） | 模擬網卡，後端可接 `wisp`、`wsproxy`、`fetch` | **唯一可能兩邊都能跑的完整 Linux**；沒有 x86_64，速度遠低於原生 |
 | [container2wasm](https://github.com/container2wasm/container2wasm) | Apache-2.0，v0.8.5（2026-11-04） | 任何 Docker 映像（Debian、`apt`、x86_64、riscv64） | **要** | 瀏覽器裡的網路堆疊「只在 Chrome 測過」 | 最真，但要跨來源隔離；QEMU 版預留 2.3 GB 記憶體，iPhone 可能被系統殺掉 |
 | [Wasmer SDK](https://github.com/wasmerio/wasmer-sdk) | 改過的 MIT（月活破百萬要標示 Wasmer） | 編成 wasm 的 bash、coreutils、Python 3.13，不是 Linux | **要** | `http`、`wisp` | 最快，但沒有套件管理器，只能用他們 registry 裡的套件 |
 | [linux-wasm](https://github.com/joelseverin/linux-wasm) | GPL-2.0 | Linux 核心直接編成 wasm，只有 BusyBox | **要** | 沒有 | 作者說「遲早會當掉」，先觀望 |
-| Pyodide、almostnode | MPL-2.0、MIT | 只有 Python／只有 Node 的 API | — | fetch | 補充用，不能取代 shell |
-| CheerpX／WebVM、BrowserPod | 引擎是商業授權 | x86 Debian | — | — | 引擎不開源，排除 |
+| Pyodide、almostnode | MPL-2.0、MIT | 只有 Python／只有 Node 的 API | 無 | fetch | 補充用，不能取代 shell |
+| CheerpX／WebVM、BrowserPod | 引擎是商業授權 | x86 Debian | 無 | 無 | 引擎不開源，排除 |
 
 - **SharedArrayBuffer 是分水嶺**：Android WebView 一個 app 只有一個渲染程序，過去沒辦法跨來源隔離（[說明](https://hermit.chimbori.com/help/known-issues)）；有二手消息說 WebView 156 加了允許清單，沒驗證。iOS 上 `capacitor://` 的回應加 COOP／COEP 能不能讓頁面變成 `crossOriginIsolated`，也沒確認（[Capacitor #5502](https://github.com/ionic-team/capacitor/discussions/5502)）。
 - 沒找到任何一個在手機 WebView 上的效能數字。
@@ -50,7 +50,7 @@
   - 輸出照 pi 的 bash 工具：超過 2000 行或 64 KiB 只回最後一段，完整輸出逐 byte 存成工作區裡的檔案，結果裡附路徑。
   - 每次執行有 id，事件帶遞增的 `seq`，可以 `getExec({ id, after: seq })` 接回；容器換了一台時回 `EEXEC_LOST`，不把舊 id 套到新程序；傳送中斷時說「可能已經開始」，不重送。just-bash 後端刻意不支援接回和背景執行，要背景就用容器或 codemode。
   - `examples/egress`：同一個網址經三種後端，用同一套 `none`／`all`／自訂的外連政策。
-  - 對我們的意義：**跨平台的答案不是找一個兩邊都能跑的 Linux，而是同一份 Bot 資料夾、同一套工具，底下的後端依平台不同**：just-bash（兩邊都有）、QuickJS code mode（兩邊都有）、PRoot Debian（Android）、電腦的 pi-env（兩邊都能連）。iOS 少一個後端，不是另一套做法。
+  - 對我們的意義：兩個平台共用同一份 Bot 資料夾和同一套工具。後端依平台選擇，不要求同一個 Linux 在兩邊都能跑。候選後端有：just-bash（兩邊都有）、QuickJS code mode（兩邊都有）、PRoot Debian（Android）、電腦的 pi-env（兩邊都能連）。iOS 少一個後端，不是另一套做法。
 
 ## 建議
 
@@ -81,7 +81,7 @@
 
 ## 後續：Appine（2026-11-18，mthli/appine，AGPL-3.0）
 
-- **架構（讀碼 `c4db5db`）**：單一程序 Android App（已上架 Play，需 Android 11+ arm64），用 Tier 0 直譯器＋Tier 1 ARM64→ARM64 二進位轉譯（經軟體 MMU）跑沒改過的 Alpine／Debian aarch64 程式；Rust 核心層實作 Linux 6.1 系統呼叫，VFS 元資料在 SQLite（symlink 只在資料庫裡）。不開子程序、不 `execve`，直接避開 phantom process killer 與 W^X，明確否決 PRoot。不是安全沙箱，也不提供 intent 給其他 App 執行指令。
+- **架構（讀碼 `c4db5db`）**：單一程序 Android App（已上架 Play，需 Android 11+ arm64），用 Tier 0 直譯器＋Tier 1 ARM64 到 ARM64 的二進位轉譯（經軟體 MMU）跑沒改過的 Alpine／Debian aarch64 程式；Rust 核心層實作 Linux 6.1 系統呼叫，VFS 元資料在 SQLite（symlink 只在資料庫裡）。不開子程序、不 `execve`，直接避開 phantom process killer 與 W^X，明確否決 PRoot。不是安全沙箱，也不提供 intent 給其他 App 執行指令。
 - **模擬器實測**（arm64 Android 16，v1.0.0-1）：`apk update` 1.4 秒、`apk add python3` 3.1 秒、`apk add git sqlite` 2.3 秒、`git clone --depth 1`（25 MB）2.8 秒；Python 迴圈 0.46 秒（Mac 原生 0.14 秒，約 3.2 倍；作者在開發機量編譯 2.6–3.6 倍、Python 4.6 倍）。
 - **`libappine.so` 嵌入評估（讀 APK 與原始碼）**：8.3 MB + `rootfs.tgz` 4 MB，對外 85 個 JNI（`Native` 37 個含 `importRootfs`／`start`／`boot`／`spawn`／`readFile`／`writeFile`，剛好對應 `ExecutionEnv`）。限制：靜態 JNI 綁定名；與 WebView 共用程序與訊號處理器（`SIGSEGV`/`SIGBUS`/`SIGILL`），預設記憶體上限為 RAM 一半；呼叫須在背景執行緒。
 - **授權卡關與三個選項**：`libappine.so` 為 AGPL-3.0，嵌入 MIT 的 pi 會讓整個 APK 須改 AGPL（Android 7+ linker namespace 也不允許借別的 App 的 `.so`）。三個出路待決定：(1) pi 改 AGPL；(2) 向作者談獨立授權；(3) 不嵌入，把 `host/`（linux/arm64）裝進 Appine 經 `127.0.0.1` 連線（`host/tailnet.go` 需新增 loopback 模式與配對，尚未實測，且使用者須多裝一個 App）。現階段先記下不排進工作。

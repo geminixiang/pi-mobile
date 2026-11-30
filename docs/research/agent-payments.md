@@ -14,7 +14,7 @@
 | Anthropic Claude in Chrome | 「不論權限，一律不做」購買和金融交易；另有分類模型在每個動作執行前檢查 | 拒絕 | 文件：support.claude.com/en/articles/12902446 |
 | Google Gemini 在 Android 上操作 App（「on-device virtual phone environment」，跟 pi 的背景螢幕同一類） | 「完成交易」「輸入密碼或付款資料」列為 Gemini「可能暫停、請你接手」的步驟（由模型決定何時暫停） | 說明寫「最後一步（例如確認叫車、下單）」由你完成；但 Pixel 10、Galaxy S26 目前不能接手，只能停止任務 | 文件：support.google.com/gemini/answer/16940971（2026-11-16 讀原文） |
 | Google Chrome auto browse | 「完成金融交易」 | 由你接手；另有一個只看動作、不看網頁內容的檢查模型 | 文件：support.google.com/chrome/answer/16821166；二手：thehackernews.com 2025-12 |
-| Gemini Agent 排程 | — | 文件承認：你不在線上時，可能來不及阻止它做出不想要的動作 | 文件：support.google.com/gemini/answer/16596215 |
+| Gemini Agent 排程 | 未記載 | 文件承認：你不在線上時，可能來不及阻止它做出不想要的動作 | 文件：support.google.com/gemini/answer/16596215 |
 | Apple App Intents（WWDC26 347） | **系統**依動作類型（schema 的刪除、送出…）和當下狀態判斷風險，不是模型 | 系統跳確認；可要求解鎖，開發者只能加嚴 | 文件：developer.apple.com/videos/play/wwdc2026/347 |
 | Google AP2、Visa、Mastercard | 付款端：使用者在可信的介面用生物辨識簽「授權」；agent 拿到的是代幣，不是卡號 | 無人值守只能在事先簽好的上限內 | 文件：ap2-protocol.org/ap2/flows |
 | Perplexity Comet | 模型判斷 | 失敗案例：在假商店自動填入已存的信用卡並結帳，沒有問 | guard.io/labs/scamlexity-… |
@@ -27,7 +27,7 @@
 | mika | 三層：模型宣告 `request_confirmation`；程式在每個寫入動作前用**詞表**判斷（支付、付款、下单、结算…，加上 `[¥￥$＄]\d` 和 `\d元`）；付款一律 `hand_to_user`；排程中一律拒絕 | 否：詞表幾乎全是簡體中文 | wangzan101/mika@65c65b0 `core/gate/IrreversibleDetector.kt:42-48,108`、`core/action/ConfirmDecision.kt:69,92` |
 | Skyvern | 停下後由模型分類停的原因，付款類的停止不能被推翻 | 是（模型判斷） | Skyvern-AI/skyvern@fa49c52 `forge/taskv3/goal_check.py:499` |
 | browser-use、droidrun | 機密資料用佔位符，模型看不到；限制能去的網域 | 不處理付款 | browser-use@e717df1 `agent/service.py:224`；droidrun@e340042 `system.jinja2:73` |
-| mobile-use、mobile-mcp、UI-TARS、midscene | 沒有付款關卡（UI-TARS 只有通用的 `call_user`；midscene 明確不支援 `Take_over`） | — | 各 repo，見研究暫存 |
+| mobile-use、mobile-mcp、UI-TARS、midscene | 沒有付款關卡（UI-TARS 只有通用的 `call_user`；midscene 明確不支援 `Take_over`） | 未記載 | 各 repo，見研究暫存 |
 
 ## 平台本身給的訊號（不靠語言）
 

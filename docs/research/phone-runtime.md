@@ -2,7 +2,7 @@
 
 2026-10-22 在 S24 上實測：Android 16（API 36），Android System WebView 155（Chromium 155），Snapdragon 8 Gen 3（Adreno 750），8 GB RAM，8 核。pi 的頁面 origin 是 `http://localhost`，算安全環境（`isSecureContext`），但沒有 cross-origin isolation。
 
-分兩層：WebView 自己的 Web API（agent 在 JS 裡直接用，不用寫原生程式），和 Android 原生 API（要寫 Capacitor 外掛）。「有這個物件」不等於能用，下面都是實際呼叫過的結果。
+Agent 可以從 JS 直接用 WebView 的 Web API。要用 Android 的原生 API 則要寫 Capacitor 外掛。「有這個物件」不等於能用，下面都是實際呼叫過的結果。
 
 ## WebView：實測能用
 

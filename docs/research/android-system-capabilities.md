@@ -34,7 +34,7 @@
 
 **跟 pi mobile 的關係**：如果 pi mobile 能呼叫別的 app 的 AppFunctions（行事曆、筆記、訊息……），就等於有一整套系統級連接器，不用一個一個串 API。
 
-**限制**：呼叫別的 app 需要 `EXECUTE_APP_FUNCTIONS`。在 AOSP 裡，功能旗標關閉時這個權限是 `internal|privileged`；旗標打開時是 `normal`，但仍有執行期的允許清單檢查，提供方也能再限制呼叫者。也就是說，一般側載的 agent 宣告了權限也不保證能呼叫。Gemini 的整合目前也只是給受信任測試者的私人預覽。([AOSP 權限變更](https://android.googlesource.com/platform/frameworks/base/+/0c9e20e20fb07d45765df34fc6914217b123db33%5E%21/)、[AppFunctionManager](https://developer.android.com/reference/android/app/appfunctions/AppFunctionManager))
+**限制**：呼叫別的 app 需要 `EXECUTE_APP_FUNCTIONS`。在 AOSP 裡，功能旗標關閉時這個權限是 `internal|privileged`；旗標打開時是 `normal`，但仍有執行期的允許清單檢查，提供方也能再限制呼叫者。所以一般側載的 agent 宣告了權限也不保證能呼叫。Gemini 的整合目前也只是給受信任測試者的私人預覽。([AOSP 權限變更](https://android.googlesource.com/platform/frameworks/base/+/0c9e20e20fb07d45765df34fc6914217b123db33%5E%21/)、[AppFunctionManager](https://developer.android.com/reference/android/app/appfunctions/AppFunctionManager))
 
 **結論**：值得關注，但現在做不了「pi mobile 呼叫其他 app」。反過來可以做：pi mobile 自己公開 AppFunctions（例如「問 pi」「在 sandbox 跑指令」），讓 Gemini 之後能呼叫；但 Gemini 端還沒開放，現在做的實際價值很低。
 

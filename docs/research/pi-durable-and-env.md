@@ -1,11 +1,11 @@
 # pi-durable、pi-ai、pi-env：pi-mobile 依賴的行為
 
-2026-10-23。pi-mobile 的 agent 迴圈是 pi-durable 的 Harness，模型呼叫走 pi-ai，電腦上的檔案和指令走 pi-env daemon。這份整理我們實際依賴的規則，以及我們有沒有照著用。出處是 `~/github/pi`（`74f4686`）：
+2026-10-23。pi-mobile 的 agent 迴圈是 pi-durable 的 `Harness`，模型呼叫走 pi-ai，電腦上的檔案和指令走 pi-env daemon。這份整理我們實際依賴的規則，以及我們有沒有照著用。出處是 `~/github/pi`（`74f4686`）：
 - `packages/durable/docs/spec.md`（以下寫成 spec §節）
 - `packages/env/docs/protocol.md`、`semantics.md`
 - `packages/ai/README.md`
 
-## Harness 的基本保證
+## `Harness` 的基本保證
 
 - **所有看得到的進度都是持久的**：沒有只存在記憶體的發布路徑；外部的副作用不在儲存交易裡執行（spec §1 invariants 3、4）。
 - **名詞**（spec §1）：

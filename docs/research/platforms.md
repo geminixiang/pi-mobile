@@ -10,7 +10,7 @@
 | WebView | 系統的 | 系統的：WebView2、WKWebView、WebKitGTK、Android System WebView[^tauri-webviews] | 自帶 Chromium |
 | 原生程式碼 | Java/Kotlin、Swift | Rust；行動平台的 plugin 可以用 Kotlin 或 Java，以及 Swift[^tauri-plugins] | Node |
 | 繞過 CORS 的串流 HTTP | 沒有：`CapacitorHttp` 不能串流，要自己寫（我們的 `StreamFetch`）[^caphttp] | 有：`plugin-http` 2.4.1 以上，請求在 Rust 端發出[^tauri-http] | 有（Node） |
-| 大小 | — | 最小的 app 不到 600 KB；Windows 沒有 WebView2 時，安裝程式會另外下載[^tauri-size] | 壓縮後通常 80–100 MB[^tauri-size] |
+| 大小 | 未列 | 最小的 app 不到 600 KB；Windows 沒有 WebView2 時，安裝程式會另外下載[^tauri-size] | 壓縮後通常 80–100 MB[^tauri-size] |
 
 - Capacitor 的社群 Electron 平台（`capacitor-community/electron`）已經寫明不再維護，最後一版是 2023-09。它的 README 改推 Capawesome 的 Electron 平台（`@capawesome/capacitor-electron`，第三方）。只有 Android 實作的 plugin，在那裡不會自動能用[^cap-platforms][^capawesome]。
 - Tauri 的 Android plugin 可以用 Java，但介面是 Tauri 自己的（`@TauriPlugin`、`@Command`），所以現有的 Capacitor plugin 不能直接搬過去，要改寫外面那層[^tauri-plugins]。

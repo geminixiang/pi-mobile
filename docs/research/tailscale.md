@@ -13,9 +13,9 @@
   - `Sharer`：節點是別人分享進來的時候，分享者的 user id。（:386–387）
   - `Tags`：節點的 tag，例如 `tag:prod`。（:434–437）
 - **加了 tag 的裝置沒有使用者身分**：它的身分就是那組 tag。`whois` 對它回傳的 `LoginName` 是虛構的 `tagged-devices`，不能當成真人。（[tailscale#4605](https://github.com/tailscale/tailscale/issues/4605)）
-- 我們的判斷，也就是 `owner()` 的規則：
-  - `Node.Tags` 非空就拒絕。
-  - `UserProfile.ID` 跟本機 `status --json` 的 `Self.UserID` 不同就拒絕。
+- `owner()` 在下列情況拒絕請求：
+  - `Node.Tags` 非空。
+  - `UserProfile.ID` 跟本機 `status --json` 的 `Self.UserID` 不同。
 
 ## 分享進來和分享出去的裝置
 

@@ -4,7 +4,7 @@
 
 ## 現在的做法
 
-設定 › 電腦 › 新增：填主機、帳號、port → 讀主機金鑰 → 到電腦上跑 `ssh-keygen -lf …` 比對指紋 → 接受 → 把手機顯示的 `echo '<公鑰>' >> ~/.ssh/authorized_keys` 搬到電腦上執行 → 回手機按「安裝並連線」（上傳 pi-env；有容器引擎時再建 image）→ 選容器或直接。切到容器之後還要再按一次「重新安裝」。
+在「設定 › 電腦 › 新增」填主機、帳號和 port，讀取主機金鑰。到電腦上跑 `ssh-keygen -lf …` 比對指紋，核對後接受。把手機顯示的 `echo '<公鑰>' >> ~/.ssh/authorized_keys` 搬到電腦上執行。回手機按「安裝並連線」，手機會上傳 pi-env，有容器引擎時再建 image。然後選「容器」或「直接」。切到容器之後還要再按一次「重新安裝」。
 
 手機和電腦之間要來回好幾趟，還得把一長串公鑰搬到電腦上，對沒用過 SSH 的人太難。另外，手機只會用公鑰登入（`SshPlugin.java` 只呼叫 `authenticateWithPublicKey`），私鑰以明文存在 app 的 `files/ssh`。
 
@@ -12,7 +12,7 @@
 
 | 產品 | 連線方式 | 電腦上要做什麼 | 手機上要做什麼 | 來源 |
 |---|---|---|---|---|
-| VS Code Remote-SSH | SSH | 開 SSH server，放公鑰或用密碼 | — | [VS Code docs](https://code.visualstudio.com/docs/remote/ssh) |
+| VS Code Remote-SSH | SSH | 開 SSH server，放公鑰或用密碼 | 無 | [VS Code docs](https://code.visualstudio.com/docs/remote/ssh) |
 | VS Code Remote Tunnels | 電腦和用戶端都往外連 Microsoft 的 dev tunnels 服務，再在通道裡跑 SSH | `code tunnel`，用 GitHub 或 Microsoft 帳號做 device login | 用同一個帳號登入 | [VS Code docs](https://code.visualstudio.com/docs/remote/tunnels) |
 | Termius、Blink（iOS SSH） | SSH | 開 SSH server | 用密碼登入一次，app 自己把公鑰裝到 `authorized_keys`（Termius「Export to host」、Blink `ssh-copy-id`） | [Blink docs](https://docs.blink.sh/basics/ssh-keys) |
 | Rex（Superlogical） | Tailscale：`rex server start --tailscale` 讓 Rex 自己用 tsnet 加入 tailnet，成為一台獨立裝置（預設名稱 `rex`，可改），網址是 `https://<名稱>.<tailnet>.ts.net`；也可以改用電腦本身的 Tailscale Serve | 裝 Rex，第一次打開 `rex server status` 顯示的登入連結，或給 auth key | 輸入那個網址 | [Rex Remote Access](https://www.superlogical.com/rex/docs/linux/remote-access) |
