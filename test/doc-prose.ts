@@ -7,7 +7,7 @@ const INLINE_CODE = /(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g;
 const COMMENT = /<!--[\s\S]*?-->/g;
 const LINK_TARGET = /(?<=\]\()[^\s)]+/g;
 const AUTOLINK = /<https?:\/\/[^\s>]+>|https?:\/\/[^\s<>)]+/g;
-const RANGES = /(?:\d[\d,.]*%?[kKmM]?–\d|\b[A-Z]\d*–[A-Z]\d*\b)/g;
+const RANGES = /(?:\d[\d,.]*(?:ms|s|px|KB|MB|GB|KiB|MiB|[%kKmM])?–[-−]?\d|\b[A-Z]\d*–[A-Z]\d*\b)/g;
 const RULES = [
 	{ number: 7, pattern: /\b(?:additionally|crucial|delve|enhance|foster|landscape|pivotal|showcase|testament|underscore|vibrant)\b/gi, fix: "Use a plain word" },
 	{ number: 13, pattern: /[—–]/g, fix: "Use a comma or a period; reserve en dashes for ranges" },
@@ -35,7 +35,7 @@ const findings = files.flatMap((file) => {
 			fence.marker = marker;
 			return [];
 		}
-		const prose = literals.reduce((text, literal) => text.replace(literal.text, " "), line)
+		const prose = literals.reduce((text, literal) => text.replaceAll(literal.text, " "), line)
 			.replace(INLINE_CODE, " ").replace(LINK_TARGET, " ").replace(AUTOLINK, " ").replace(RANGES, " ");
 		return RULES.flatMap(({ number, pattern, fix }) => [...prose.matchAll(pattern)].map(([match]) =>
 			`${file}:${index + 1}: unslop rule ${number}: ${JSON.stringify(match)}. ${fix}.`));
