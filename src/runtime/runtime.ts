@@ -169,7 +169,9 @@ export class AgentRuntime {
 		this.triggers = new TriggerRuns(
 			harness,
 			async () => (await this.bots()).map((bot) => ({ id: bot.id, name: bot.name, avatar: avatarOf(bot) })),
-			(id, at) => this.#touchBot(id, at),
+			(id, at) => this.#editBot(id, (bot) => {
+				bot.updatedAt = at;
+			}),
 			parts.judge,
 			(id, agent) => agentState(workplaces, String(id), agent),
 		);
@@ -214,17 +216,13 @@ export class AgentRuntime {
 		this.mcp = new McpHub(platform, {
 			install: (extension) => registry.install(extension),
 			uninstall: (name) => registry.uninstall({ name }),
-			revoke: (extension) => this.#revoke(extension),
+			revoke: async (extension) => {
+				await this.#botToolsets.revoke(extension, (await this.bots()).map((bot) => bot.id));
+			},
 			openUrl: (url) => options.openUrl?.(url) ?? Promise.reject(new Error("cannot open the browser here")),
 			hostKey: (address) => pairedHosts(this.settings).find((host) => host.address === address)?.key ?? "",
 			builtinTools: () => new Set(catalog.owners.keys()),
 			ask,
-		});
-	}
-
-	#touchBot(id: ConversationId, at: number): Promise<void> {
-		return this.#editBot(id, (bot) => {
-			bot.updatedAt = at;
 		});
 	}
 
@@ -293,10 +291,6 @@ export class AgentRuntime {
 			await runtime.jobs.resume();
 		})();
 		return runtime;
-	}
-
-	async #revoke(extension: string): Promise<void> {
-		await this.#botToolsets.revoke(extension, (await this.bots()).map((bot) => bot.id));
 	}
 
 	async #actsAsUser(id: ConversationId): Promise<boolean> {

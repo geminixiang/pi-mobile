@@ -542,7 +542,7 @@ const MAX_LINES = 400;
 const LONG_FILES: Record<string, number> = {
 	"src/agent/files/phone-env.ts": 445,
 	"src/mcp/mcp.ts": 473,
-	"src/runtime/runtime.ts": 564,
+	"src/runtime/runtime.ts": 558,
 	"src/tw-stocks/tool.ts": 465,
 	"src/app/App.tsx": 514,
 	"src/app/chat/Chat.tsx": 419,
