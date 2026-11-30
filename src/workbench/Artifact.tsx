@@ -21,7 +21,7 @@ type Read = { loaded: Loaded; before: string | undefined; showBefore: boolean };
 
 const UNREAD: Read = { loaded: { state: "loading" }, before: undefined, showBefore: false };
 
-export function Surface({
+export function Artifact({
 	workspace,
 	path,
 	version,
@@ -67,17 +67,17 @@ export function Surface({
 	const marked = before !== undefined && !showBefore;
 	const html = isHtml(path) && htmlPreviewIsolated();
 	const markdown = MARKDOWN_FILE.test(path);
-	const tally = marked && before !== undefined && text !== undefined ? (html ? tallyOf(blockTexts(before), blockTexts(text), "處") : tallyOf(linesOf(before), linesOf(text), "行")) : "";
+	const tally = marked && text !== undefined ? (html ? tallyOf(blockTexts(before), blockTexts(text), "處") : tallyOf(linesOf(before), linesOf(text), "行")) : "";
 	const view = text === undefined ? null : html && !source ? (
 		<HtmlView text={text} before={marked ? before : undefined} picked={picked} onPick={onPick} />
 	) : markdown && !source ? (
 		<MarkdownView text={text} before={marked ? before : undefined} picked={picked} onPick={onPick} />
 	) : (
-		<CodeLines text={text} marks={{ changed: marked && before !== undefined ? changed(linesOf(before), linesOf(text)) : new Set(), picked, onPick }} />
+		<CodeLines text={text} marks={{ changed: marked ? changed(linesOf(before), linesOf(text)) : new Set(), picked, onPick }} />
 	);
 	return (
 		<>
-			<div className={`surface${showBefore ? " before" : ""}`}>
+			<div className={`artifact${showBefore ? " before" : ""}`}>
 				{loaded.state === "loading" ? <div className="ws-loading">讀取中</div> : null}
 				{loaded.state === "failed" ? <div className="banner error">{loaded.problem}</div> : null}
 				{content?.kind === "binary" ? <div className="ws-empty">二進位檔案，無法顯示</div> : null}

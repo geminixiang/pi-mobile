@@ -20,7 +20,7 @@
 .stage-aside { flex-shrink: 0; font-family: var(--mono); font-size: var(--fs-meta); color: var(--faint); }
 .stage-close { flex-shrink: 0; display: grid; place-items: center; width: 32px; height: 32px; margin-right: -8px; color: var(--faint); }
 .stage-title { flex-shrink: 0; margin: 2px 0 12px; font-size: var(--fs-heading); font-weight: 700; line-height: 1.3; color: var(--text); }
-.stage > .stage-terminal, .stage > .stage-shot, .stage > .surface { flex: 1; min-height: 0; }
+.stage > .stage-terminal, .stage > .stage-shot, .stage > .artifact { flex: 1; min-height: 0; }
 .stage-folder { padding: 0; }
 .stage-verbs { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; margin-top: auto; padding-top: 12px; }
 .stage-verbs > .inline-verbs { flex-wrap: wrap; align-items: center; }
@@ -34,14 +34,14 @@
 .stage-terminal { margin: 0; padding: 16px; overflow: auto; background: var(--console-bg); color: var(--console-text); font-family: var(--mono); font-size: var(--fs-code); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .stage-shot { display: grid; place-items: start center; overflow: hidden; background: var(--interaction-card); }
 .stage-shot > img { width: 100%; height: auto; }
-.surface { display: flex; flex-direction: column; overflow: auto; background: var(--interaction-card); }
-.surface.before { opacity: 0.7; }
-.surface > .viewer-html { flex: 1; min-height: 0; }
-.surface > .viewer-markdown { padding: 16px var(--space); }
-.surface > .viewer-markdown :where(p, li, h1, h2, h3, h4, tr, blockquote, pre) { cursor: pointer; }
-.surface .changed, .surface .changed > td { background: color-mix(in srgb, var(--yellow) 30%, transparent); }
-.surface > .code-view { padding: 12px 0; }
-.surface .picked { background: var(--accent-soft); }
+.artifact { display: flex; flex-direction: column; overflow: auto; background: var(--interaction-card); }
+.artifact.before { opacity: 0.7; }
+.artifact > .viewer-html { flex: 1; min-height: 0; }
+.artifact > .viewer-markdown { padding: 16px var(--space); }
+.artifact > .viewer-markdown :where(p, li, h1, h2, h3, h4, tr, blockquote, pre) { cursor: pointer; }
+.artifact .changed, .artifact .changed > td { background: color-mix(in srgb, var(--yellow) 30%, transparent); }
+.artifact > .code-view { padding: 12px 0; }
+.artifact .picked { background: var(--accent-soft); }
 .stage-sources { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .stage-sources > li { padding: 4px 0 12px; }
 .stage-sources > li.open { background: var(--panel-2); }

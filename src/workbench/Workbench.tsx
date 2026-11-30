@@ -10,7 +10,7 @@ import { ChevronIcon } from "pi-mobile-ui/elements";
 import { callLabel, doing } from "../app/chat/Message.tsx";
 import type { Board, Card, Group } from "./board.ts";
 import { Stage, type StageActions } from "./Stage.tsx";
-import type { Seen } from "./Surface.tsx";
+import type { Seen } from "./Artifact.tsx";
 import { isJob } from "../jobs/background.ts";
 import { baseName, isHtml } from "../mime.ts";
 

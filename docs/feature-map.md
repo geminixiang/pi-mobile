@@ -66,7 +66,7 @@ iPad 和展開的折疊機（`layoutAt`，DESIGN.md〈大螢幕：工作台〉�
 | 頭像條 | 左邊那條 | `Rail` (`src/workbench/Rail.tsx`) | 取代左側欄：Bot 頭像、＋ 新增、設定 |
 | 工作台 | 右邊（或下面）那塊 | `Workbench` (`src/workbench/Workbench.tsx`) | 浮起來的一塊，上面是舞台，下面是托盤；左上的名字打開 Bot 的資訊（同一個右側欄） |
 | 舞台 | 大的那格 | `Stage` (`src/workbench/Stage.tsx`) | 一次放大一件事，永遠回答「現在要我做什麼」 |
-| 成果 | 打開的檔案 | `Surface` (`src/workbench/Surface.tsx`) | 舞台上的檔案；點一段就成為下一則訊息的對象 |
+| 成果 | 打開的檔案 | `Artifact` (`src/workbench/Artifact.tsx`) | 舞台上的檔案；點一段就成為下一則訊息的對象 |
 | 托盤 | 下面的小卡 | `TrayCard` (`src/workbench/Workbench.tsx`) | 需要你、進行中、成果三組小卡 |
 
 ## 共用的骨架

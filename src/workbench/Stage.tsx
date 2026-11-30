@@ -16,7 +16,7 @@ import { ItemActions, remindLine } from "../items/ItemActions.tsx";
 import { clock, useNow } from "../jobs/JobsContext.ts";
 import { orLogged } from "pi-mobile-base/promise";
 import { type Board, type Card, type Draft, hostOf, type Source } from "./board.ts";
-import { type Seen, Surface } from "./Surface.tsx";
+import { type Seen, Artifact } from "./Artifact.tsx";
 import { isJob } from "../jobs/background.ts";
 import { baseName } from "../mime.ts";
 
@@ -171,7 +171,7 @@ function StageBody(props: StageProps & { card: Card }) {
 					<Next board={board} actions={actions} />
 				</span>
 			);
-			return card.draft ? <DraftSurface draft={card.draft} {...props} actions={actions} bar={options} /> : <Bar>{options}</Bar>;
+			return card.draft ? <StageArtifact draft={card.draft} {...props} bar={options} /> : <Bar>{options}</Bar>;
 		}
 		case "item":
 			return (
@@ -192,7 +192,7 @@ function StageBody(props: StageProps & { card: Card }) {
 		case "sources":
 			return <SourceList sources={card.sources} onOpen={actions.openUrl} />;
 		case "file":
-			return <DraftSurface draft={{ path: card.path, version: card.version, previous: card.previous }} {...props} bar={null} />;
+			return <StageArtifact draft={{ path: card.path, version: card.version, previous: card.previous }} {...props} bar={null} />;
 	}
 }
 
@@ -200,16 +200,15 @@ function Bar({ children }: { children: ReactNode }) {
 	return <div className="stage-verbs">{children}</div>;
 }
 
-function DraftSurface({ draft, load, seen, picked, actions, bar }: StageProps & { draft: Draft; bar: ReactNode }) {
+function StageArtifact({ draft, load, seen, picked, actions, bar }: StageProps & { draft: Draft; bar: ReactNode }) {
 	const { value: workspace, error } = useLoaded(async () => (await load()) ?? null, [load]);
 	if (error) return <div className="banner error">{error}</div>;
 	if (workspace === undefined) return <div className="ws-loading">讀取中</div>;
 	if (workspace === null) return <div className="ws-empty">還沒有資料夾</div>;
-	const path = resolvePath(workspace.root, draft.path);
 	return (
-		<Surface
+		<Artifact
 			workspace={workspace}
-			path={path}
+			path={resolvePath(workspace.root, draft.path)}
 			version={draft.version}
 			previous={draft.previous}
 			seen={seen}
