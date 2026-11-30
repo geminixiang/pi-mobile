@@ -35,7 +35,7 @@
 
 ## `pi-mobile-base/time` 的函式
 
-| helper | 用途 |
+| 函式 | 用途 |
 |---|---|
 | `sleep(ms)` | 等一段時間的 Promise |
 | `after(ms, run)` | 一段時間後做一次 |
