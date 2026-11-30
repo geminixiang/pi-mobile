@@ -14,7 +14,7 @@ npm ci --ignore-scripts
 ./scripts/run-android.sh <adb serial> # 安裝、重開 app、轉發 WebView DevTools
 ```
 
-`build-android.sh` 是**開發版**：WebView 遠端除錯是開著的，方便用 `test/device/ui.sh` 在手機上操作測試。有發布金鑰（`~/.config/pi-mobile/release.env`）時，它用發布金鑰簽章、版本號跟 `package.json` 一樣（名稱加 `-dev`），所以開發版和正式版可以互相覆蓋安裝，不刪手機上的資料；沒有金鑰時用本機的 debug keystore，這樣的開發版和正式版不能互相覆蓋，換的時候要先移除，資料會一起清掉。
+`build-android.sh` 建的開發版會開啟 WebView 遠端除錯，可以用 `test/device/ui.sh` 在手機上操作測試。有發布金鑰（`~/.config/pi-mobile/release.env`）時，它用發布金鑰簽章、版本號跟 `package.json` 一樣（名稱加 `-dev`），所以開發版和正式版可以互相覆蓋安裝，不刪手機上的資料；沒有金鑰時用本機的 debug keystore，這樣的開發版和正式版不能互相覆蓋，換的時候要先移除，資料會一起清掉。
 
 發布用的版本：
 
@@ -24,7 +24,7 @@ npm ci --ignore-scripts
 
 它用 `~/.config/pi-mobile/release.env` 指定的私鑰簽章（金鑰不在 repo 裡），**關閉遠端除錯**，並從 `package.json` 帶入版本號。不同金鑰簽的 APK 不能互相覆蓋安裝，要先移除舊的（手機上的對話會一起刪掉）。
 
-App 內的更新（設定頁最下面的「更新到 <版本>」）讀 GitHub 上最新的 release：tag 比裝著的版本新（`-dev` 不算），而且有 `pi-mobile-<版本>.apk` 和 GitHub 給的 SHA-256 時才出現。按下去由原生端下載到 app 的快取、核對 SHA-256、確認是同一個套件、同一把金鑰簽的，再交給 Android 的安裝畫面；第一次 Android 會要你允許 Pi 安裝應用程式，允許後 Android 16 不會自己接著安裝，要回到 pi mobile 再按一次（模擬器實測 0.8.99 → 0.9.0，資料保留）。所以 release 的 APK 檔名不要改；用 debug keystore 建的開發版會被擋下（「用不同的金鑰簽章」），要先移除。
+App 內的更新（設定頁最下面的「更新到 <版本>」）讀 GitHub 上最新的 release：tag 比裝著的版本新（`-dev` 不算），而且有 `pi-mobile-<版本>.apk` 和 GitHub 給的 SHA-256 時才出現。按下去由原生端下載到 app 的快取、核對 SHA-256、確認是同一個套件、同一把金鑰簽的，再交給 Android 的安裝畫面；第一次 Android 會要你允許 Pi 安裝應用程式，允許後 Android 16 不會自己接著安裝，要回到 pi mobile 再按一次。在模擬器從 0.8.99 更新到 0.9.0 時，資料有保留。所以 release 的 APK 檔名不要改；用 debug keystore 建的開發版會被擋下（「用不同的金鑰簽章」），要先移除。
 
 ## 把電腦交給 pi
 
@@ -71,6 +71,8 @@ push 到 main 和開 PR 時，CI 會跑一次 `npm run check`（`.github/workflo
 改到打開系統設定的外掛方法（`open…Settings`、`openAppInfo`）時，跑 `./test/device/settings-shortcuts.sh <serial> <DevTools port>`：每個都呼叫一次，pi 的程序換了就算失敗。系統只給系統 app 的頁面（例如 `ACCESSIBILITY_DETAILS_SETTINGS`，要 `OPEN_ACCESSIBILITY_DETAILS_SETTINGS`）`resolveActivity` 照樣找得到，開下去才丟 `SecurityException`，讓 pi 整個崩掉。
 
 改到 host 的電腦操作（`host/computer/`）時，跑 `./test/device/wayland/run.sh`（要 Docker 和 Go，約 2 分鐘）：在容器裡起一個無頭的 GNOME 48 Wayland 桌面（gnome-shell、xdg-desktop-portal-gnome、PipeWire），自己按下遠端桌面的授權、用存下的 token 重連，再讓 host 在文字編輯器裡多行貼上（中文、符號、空行）、雙擊換字、`ctrl+end`、`ctrl+s`，最後比對存檔內容和剪貼簿有沒有放回原樣；失敗時印出差在哪、留下截圖。這個桌面沒有實體鍵盤：腳本自己開一條遠端連線一直不關，當作插著的鍵盤，否則鍵盤會隨連線開關忽有忽無。Windows、macOS 和 X11 用真機或 `Xvfb` 測。
+
+`npm run check` 也檢查 Git 已追蹤的 README、DESIGN、AGENTS、`docs/` 和 `.pi/skills/` Markdown。`test/doc-prose.ts` 會指出檔案、行號和 unslop 規則編號。發布紀錄、程式碼片段和連結網址不檢查。
 
 ### 驗證證據
 

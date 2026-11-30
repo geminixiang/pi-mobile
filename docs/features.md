@@ -41,7 +41,7 @@
 - 你提到家在哪、不吃什麼時，agent 會用 `update_memory` 自己記下或更新，並選擇記在全域還是自己的記憶；步驟上看得到改了什麼（例如 `memory 家：板橋府中站附近 → 新店`）。
 - 存在手機上，但每次請求都會放進系統提示送到模型供應商，所以不要放密碼或金鑰。每份上限 4000 字。
 
-**自動化**：agent 可以在你開口之前自己動起來，在時間到了，或手機發生某件事時。UI 上統稱「自動化」，每一則開頭用一個圖示表示是哪種觸發（時鐘、耳機、鈴鐺、地點、照片、車…）；側邊欄的 Bot 名字旁列出它開著的自動化有哪些種類（最多 3 個，再多顯示「+N」），對話裡觸發的那一則也用同一個圖示。圖示取自 [Lucide](https://lucide.dev)（ISC），見 [third-party.md](third-party.md)。設計見 [design/triggers.md](design/triggers.md)。
+時間到了或手機收到指定事件時，Bot 可以自行執行。畫面統稱「自動化」，每一則開頭用圖示標示觸發類型（時鐘、耳機、鈴鐺、地點、照片、車…）；側邊欄的 Bot 名字旁列出它開著的自動化有哪些種類（最多 3 個，再多顯示「+N」），對話裡觸發的那一則也用同一個圖示。圖示取自 [Lucide](https://lucide.dev)（ISC），見 [third-party.md](third-party.md)。設計見 [design/triggers.md](design/triggers.md)。
 - `create_schedule`：「每天早上 8 點給我早晨簡報」這類重複或一次性的排程。排程屬於建立它的 Bot，到時間就在那個 Bot 的對話裡跑，所以它看得到前幾天的結果。
 - **預設的作息**：新的 Bot 在第一次對話裡問一次「要我每天早上給你簡報嗎？」（`ask_user`，前兩次回覆之內）。按「好」才用 `create_schedule` 建三則每天的排程：08:00 早晨簡報、13:00 和 18:00 白天巡視；23:00 到 08:00 沒有排程。簡報和巡視的內容是技能（`src/skills/builtin/morning-brief/SKILL.md`、`src/skills/builtin/daytime-check/SKILL.md`），排程只叫醒 Bot、說要讀哪個技能：用 Bot 拿得到的日曆、事項、通知、信件服務，看不到的照實說；巡視只在有事需要你時通知，沒事不出聲。設好後 Bot 用一段話說什麼時候會開口、第一次簡報是哪天。已經有的 Bot 不會問（`Bot.rhythmOffer` 只在建立時寫入，第三則訊息時拿掉）。學 Claude Duet，見 [research/references.md](research/references.md)。
 - `schedule_followup`：agent 自己排「10 分鐘後再看一次部署」，結果接在同一條對話後面。
@@ -63,7 +63,7 @@
 - **Code mode**：模型寫 JavaScript 在 QuickJS Web Worker 裡批次呼叫工具並整理資料，每個結果會先記下，app 被殺掉後可接續執行。電腦端工具見 [架構](architecture.md)。
 
 **工作區**
-- 瀏覽 Bot 的資料夾——在手機上，或在電腦上（例如 `/workspace/pi`）——看檔案（行號、Markdown 預覽、圖片），電腦上還有每個 git repo 的變更、diff 和最近的 commit。
+- 在手機或電腦上瀏覽 Bot 的資料夾，例如 `/workspace/pi`。檔案檢視有行號、Markdown 預覽和圖片。在電腦上也能看各 git repo 的變更、diff 和最近的 commit。
 - **HTML 成果**：請 Bot 做報告、比較表、圖表、小工具，它會先讀 `html-page` 技能（`src/skills/builtin/html-page/SKILL.md`：文件的樣子、結論先講、一個強調色、圖上標數值、不連網），寫成一個 `.html` 檔；在工作區打開就是預覽（在隔離的框裡跑，碰不到 app、沒有網路），右上角「分享」把檔案傳到 LINE、email、Drive 或存到裝置。設計見 [design/artifacts.md](design/artifacts.md)。
 - Agent 用 `read` 讀回來的圖片（圖表、轉檔後的照片）會直接顯示在對話裡；工具步驟上的檔案圖示會在工作區打開那個檔案，code mode 或 bash 的輸出提到 `.html` 時也有；回答裡指向資料夾檔案的連結也是。
 

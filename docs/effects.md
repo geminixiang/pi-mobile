@@ -33,7 +33,7 @@
 | App 一啟動、runtime 一開、對話一打開就要做的事 | 不屬於任何元件：寫在 `src/app/session.ts`（`boot`、`start`、`open`），`main.tsx` 呼叫 `boot()` |
 | 等一下再做 | 先找它在等的事件（`resume`、`online`、`pointerup`、資料寫入的通知）並聽那個事件；真的只有時間時用 `after`，由結束它的事件取消 |
 
-## `pi-mobile-base/time` 的 helper
+## `pi-mobile-base/time` 的函式
 
 | helper | 用途 |
 |---|---|
