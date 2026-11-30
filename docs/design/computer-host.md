@@ -49,7 +49,7 @@
 - **呼叫 Tailscale CLI**：在 PATH 上找 `tailscale`，找不到就用 macOS app 裡的執行檔。那個執行檔從 launchd 啟動時不會自己當 CLI 用，照 Tailscale 文件設 `TAILSCALE_BE_CLI=1`（`docs/research/tailscale.md`）。
 
 - **手機斷線時，pi-env 和它跑的指令留著等手機回來**（2026-10-26 起）。`/env` 和帶 `session=<token>` 的 `/exec` 是「保留的 session」：
-  - 電腦端自己每 5 秒對 pi-env 的 stdin 送一個 ping frame，pi-env 的存活不再依賴手機的 ping 送得到（手機沒網路時不會送 FIN，電腦以為還連著，pi-env 卻會在 30 秒靜默後退出——第一版就是這樣死的）。
+  - 電腦端自己每 5 秒對 pi-env 的 stdin 送一個 ping frame，pi-env 的存活不再依賴手機的 ping 送得到。手機沒網路時不會送 FIN，電腦以為還連著，但 pi-env 在 30 秒內沒收到資料就會退出。第一版因此中斷。
   - 電腦端每 10 秒對手機的 WebSocket 送 ping，10 秒沒 pong 就算斷線，開始 15 分鐘的寬限（2026-11-03 前是 5 分鐘）；寬限過了才照舊 SIGTERM 整個 process group。送給手機的每則訊息最多等 10 秒，寫不出去就當斷線（2026-10-26 起；之前網路掉時寫入會卡住，連帶 ping 和給 pi-env 的 heartbeat 一起停，pi-env 30 秒後自己結束）。
   - 手機**刻意**關掉連線時（runtime 重建、hello 不對、啟動逾時）送 normal closure（1000），電腦立刻結束 session 和它的 process group，不等寬限期；網路掉了沒有 close frame，手機因為 20 秒沒訊息而重接時也不帶 code，這兩種照舊保留。
   - 送給手機的每則訊息都編號、留在一個 8 MiB 的環裡；手機帶 `attach=<token>&received=<已收到幾則>` 回來，電腦先回 `{"received":N}` 說自己收到幾則，再補送手機沒收到的；手機也補送電腦沒收到的。兩邊的連線狀態、轉換和協定的模型檢查見 [resume-protocol.md](resume-protocol.md)。電腦把一則輸入計數和寫進 stdin 放在同一把鎖裡（2026-11-14 起），舊連線上已計數的輸入一定比新連線補送的先寫進去。pi-env `Connection` 的請求 id 不變，所以斷線前送出的 `exec` 在接上後直接拿到結果；斷線期間手機替 daemon 送 ping，pi-env 不會因為 30 秒沒收到東西而放棄（見 [architecture.md](../architecture.md) § 電腦）。

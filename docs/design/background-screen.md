@@ -42,7 +42,7 @@ src/phone-screen/background.ts    唯一決定在哪個螢幕做的地方（scre
 
 - **adb 用戶端用 [Kadb](https://github.com/Flyfish233/Kadb)**（`com.flyfishxu:kadb:2.1.5`，Apache-2.0）：配對（SPAKE2，`spake2-java` 在 JitPack，root `build.gradle` 只對 `com.github.Flyfish233` 開 JitPack）、TLS 連線、shell v2。不抄 mika 的 `core/adb`：程式碼更少，也不用帶授權註解。
 - **兩個版本**：`store`（上架）沒有這個模組，`oss`（開源）有。共用程式碼用 `Edition.plugins.forEach(::registerPlugin)` 註冊 plugin，螢幕操作透過下述 `DisplayShell` 窄介面接上。`test/code-rules.ts` 擋其他地方碰 `AgentScreen`；`test/plugins-node.ts` 檢查 `oss` 的 plugin 有列在 `Edition.kt`。
-- **使用者要做的**：開發人員選項 →「無線偵錯」→「使用配對碼配對裝置」，pi 看到自己的配對服務出現，用無障礙服務讀配對視窗裡的六位數、自己配對（`AutoPairing`）。之後 pi 自己找埠、自己連。
+- 到開發人員選項打開「無線偵錯」，再按「使用配對碼配對裝置」。pi 偵測到自己的配對服務後，用無障礙服務讀配對視窗裡的六位數，自行配對（`AutoPairing`）。之後 pi 自己找埠、自己連。
 
 ## 設定 › 手機 › 背景操作（2026-11-16）
 
@@ -78,7 +78,7 @@ S24 上量過：配對視窗開著時切到 pi，視窗就關掉，輸入配對�
 
 | | 結果 |
 |---|---|
-| 設定頁按「打開無線偵錯」→ 開無線偵錯 → 點配對碼 → 回到 pi | 「未設定」變「可用」，「已配對的裝置」多一筆 |
+| 在設定頁按「打開無線偵錯」，開啟無線偵錯並點配對碼，再回到 pi | 「未設定」變「可用」，「已配對的裝置」多一筆 |
 | `pairInSettings` 直接呼叫，設定是英文 ×3、阿拉伯文（`cmd locale set-app-locales com.android.settings --locales ar`，RTL）×3 | 6 次都 `{ok:true}`；adbd 的配對埠從開到關 0.89–1.09 秒（`/proc/net/tcp*` 每次約 10 ms 取樣，從點下算起：開 +0.12–0.24 s、關 +1.00–1.29 s） |
 | 無障礙服務沒開時開配對視窗 | 視窗留著，回到 pi 得 `accessibility_off` |
 | 沒開配對視窗就回到 pi | `left` |
@@ -98,7 +98,7 @@ S24（One UI，繁中，2026-11-16，開源版 dev build）：`pairInSettings` �
 | `open`（NSD 找埠、TLS 連 127.0.0.1、從 APK 啟動 shell 端、開螢幕） | 0.3–0.4 秒，display 3、4 | 0.7 秒，display 8 |
 | `launch` 設定 | 58 ms | 54 ms |
 | 使用者主螢幕正開著「設定」時再 `launch` 設定 | 主螢幕的工作留著，背景另開一份 | 同左（之前 `am start` 不帶旗標會搬走使用者的那份；現在帶 `NEW_TASK \| MULTIPLE_TASK`） |
-| `shot`（ImageReader → JPEG） | 42–62 ms（第一張 810 ms） | 570 ms（第一張） |
+| `shot`（讀 ImageReader 並編碼成 JPEG） | 42–62 ms（第一張 810 ms） | 570 ms（第一張） |
 | `PhoneScreen.read({ display })` | 53 ms | 148 ms |
 | 主螢幕焦點 | 不變 | 不變（`mTopFocusedDisplayId=0`） |
 | `close` | 螢幕和裡面的 App 一起消失 | 同左 |
@@ -125,7 +125,7 @@ S24 實測（GPT 6.1 Sol，暫時的 Bot）：「用 Chrome 查一下台北現�
 
 ## 背景螢幕預覽（Android 開源版，2026-11-15）
 
-- **架構**：`DisplayServer` 將虛擬螢幕設為 352×800（等比例 density），避免把小 encoder Surface 接到全尺寸螢幕時被裁切（首輪實測踩過），座標仍以 540 點正規化。觀看時啟動 MediaCodec AVC Surface-input 編碼（上限 15 fps、目標 250 kb/s CBR、10 秒關鍵幀、停用重複幀），stdout 帶 `generation` 標記（防止舊封包進新解碼器），`AgentPreview` 直接解碼到 `TextureView`（不經 Bitmap／JPEG／WebView）。`app_process` 結束前必須等 frame thread 釋放完畢否則崩潰。
+- **架構**：`DisplayServer` 將虛擬螢幕設為 352×800（等比例 density），避免把小 encoder `Surface` 接到全尺寸螢幕時被裁切（首輪實測踩過），座標仍以 540 點正規化。觀看時啟動 以 `Surface` 為輸入的 MediaCodec AVC 編碼（上限 15 fps、目標 250 kb/s CBR、10 秒關鍵幀、停用重複幀），stdout 帶 `generation` 標記（防止舊封包進新解碼器），`AgentPreview` 直接解碼到 `TextureView`（不經 Bitmap／JPEG／WebView）。`app_process` 結束前必須等 frame thread 釋放完畢否則崩潰。
 - **接手**：尋找背景螢幕可見 root task，執行 `am display move-stack <id> 0` 並驗證搬至 display 0；與 `ScreenActor` 共用鎖，後續動作回傳 `taken_over`（不靜默續跑，也不丟橋接例外）。
 - **模擬器量測（API 36，各 3 次）**：靜止時 pi CPU 0–0.15%、23.4–24.0 秒零新幀；持續捲動時 pi ~23%、`media.swcodec` 17–22%、14.1–15.0 fps、363–574 kb/s；首幀回呼 662–977 ms；暖機 PSS pi 112–113 MiB、shell 88 MiB。**尚未在 S24 / API 37 實機量測**（耗電、鎖屏、旋轉、`FLAG_SECURE` App）。
 

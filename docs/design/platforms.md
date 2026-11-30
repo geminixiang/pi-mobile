@@ -1,6 +1,6 @@
 # 各平台能做到什麼
 
-狀態：2026-10-24 初版整理；iOS 已實作 80 個原生方法（見 `test/plugins.snapshot.json` 與下方〈iOS 設計決定與實機怪癖〉），公開 TestFlight 已上線。pi mobile 主打隨身帶著走的 AI agent，所以**只做 Android 和 iOS，外殼繼續用 Capacitor**。桌面三欄留著參考，現在不做。
+狀態：2026-10-24 初版整理；iOS 已實作 80 個原生方法（見 `test/plugins.snapshot.json` 與下方〈iOS 設計決定與實機怪癖〉），公開 TestFlight 已上線。pi mobile 是手機上的 AI agent，所以只做 Android 和 iOS，繼續用 Capacitor。表中的三個桌面平台目前只供參考。
 
 - **Android** 一欄是現況。
 - **iOS** 一欄的詳細實作以 `test/plugins.snapshot.json` 為準（下表保留 2026-10-24 規劃時各系統的 API 可行性對照，iOS 實機狀況見文末）。
@@ -14,7 +14,7 @@
 | 無 | 第三方 app 拿不到 |
 | 未查 | 還沒查 |
 
-## 1. 地基：每個平台都要先有
+## 1. App 啟動所需的能力
 
 這一層不做，app 跑不起來。Android 的實作都是 Capacitor plugin，換平台就要重寫一份。
 

@@ -20,7 +20,7 @@ pi coding agent 的 `pi config` 也存內部結構（套件裡的檔案路徑）
 | **工具** | 模型和腳本呼叫的名字 | 不存（`tools.remove` 是推出來的） | 可以改；舊對話裡模型可能照舊名叫一次，拿到「工具不存在」後改用新名 |
 
 1. **工具自己宣告組**：`defineAppTool({ name, groups: ["weather"], … })`，固定開著的寫 `"always"`。漏寫就是 tsc 錯誤。外部工具（pi-durable 的 `CodingTools`、codemode、`tool_search`）在建立它們的地方用 `adopt` 補上，進同一個 `WeakMap`（`declarationOf`）。
-2. **catalog 算出 `owners`**：已安裝的工具 → 它的組。一個工具的所有組在這台裝置都不可用（組的 `needs`），或工具自己的原生方法沒實作，就不安裝。
+2. catalog 在 `owners` 裡記下每個已安裝工具所屬的工具組。一個工具的所有組在這台裝置都不可用（組的 `needs`），或工具自己的原生方法沒實作，就不安裝。
 3. **投影**：`removedTools(owners, off, place, native)`。工具留下，當且僅當它是 `"always"`，或它有一個組「沒被關、可用、在這個地點」。一個工具有多個組時，它們的 `where` 必須不同（檢查擋），所以每個地點只有一個組管它。
 4. **寫入只有一處**：`BotToolsets`。開 runtime（全部 Bot）、切開關、撤銷 MCP 授權、Bot 換地點時，在一筆交易裡更新 `Bot.off` 並用 `configure(tx)` 寫 `pi.agent.tools.remove`。`pi.agent.extensions` 只剩 MCP 服務的 `add`。
 5. **`addTools` 不另外過濾**：唯一發出 `control.addTools` 的是 pi-durable 的 `tool_search`，它只從 `agent.deferred` 挑，而 `deferred` 由已經套用 `tools.remove` 的工具算出（pi-durable 1.5.0 `harness/agent.js` 的 `filterTools`），被關掉的工具不會是候選。原本的 `ToolFilterExtension` 和兩條程式規則在 2026-11-14 拿掉。

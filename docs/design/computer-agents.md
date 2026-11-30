@@ -1,10 +1,10 @@
 # 手機指揮電腦上的 agent
 
-2026-10-31 起草，部分已實作（`src/computer-agents/`），下面第 2、3 項註明了做到哪裡。方向由使用者決定：手機上的 pi 負責指揮使用者電腦上所有的 agent（Claude Code、Codex…），而不是把手機變成開發機（內嵌 Node、在手機上建 APK）。算力、工具和登入狀態留在電腦上；手機是使用者隨身帶著的那一端：交代事情、追進度、在 agent 需要人的時候找到人。
+2026-10-31 起草，部分已實作（`src/computer-agents/`），下面第 2、3 項註明了做到哪裡。使用者決定由手機上的 pi 指揮電腦上既有的 agent，例如 Claude Code、Codex 和 pi。算力、工具和登入狀態都留在電腦上。手機不內嵌 Node，也不建 APK。使用者從手機交代事情、追進度，並在 agent 需要人時回應。
 
 ## 為什麼這樣做
 
-方向由使用者決定：手機上的 pi 指揮電腦上既有的 coding agent（Claude Code、Codex、pi），不把手機變成開發機。2026-10-31 臨場用 `bash` + `rex send/capture` 跑真實任務暴露四個痛點：無結構狀態（分不清輸入框灰色建議與指令）、只能靠 `sleep`/follow-up 輪詢、成果檔回不到手機、工人卡在批准時找不到人。因此獨立成一組工具（`src/computer-agents/`）。
+2026-10-31 用 `bash` 和 `rex send/capture` 跑真實任務時遇到四個問題：無結構狀態（分不清輸入框灰色建議與指令）、只能靠 `sleep`/follow-up 輪詢、成果檔回不到手機、工人卡在批准時找不到人。因此獨立成一組工具（`src/computer-agents/`）。
 
 ## 角色
 
