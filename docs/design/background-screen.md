@@ -125,7 +125,7 @@ S24 實測（GPT 6.1 Sol，暫時的 Bot）：「用 Chrome 查一下台北現�
 
 ## 背景螢幕預覽（Android 開源版，2026-11-15）
 
-- **架構**：`DisplayServer` 將虛擬螢幕設為 352×800（等比例 density），避免把小 encoder `Surface` 接到全尺寸螢幕時被裁切（首輪實測踩過），座標仍以 540 點正規化。觀看時啟動 以 `Surface` 為輸入的 MediaCodec AVC 編碼（上限 15 fps、目標 250 kb/s CBR、10 秒關鍵幀、停用重複幀），stdout 帶 `generation` 標記（防止舊封包進新解碼器），`AgentPreview` 直接解碼到 `TextureView`（不經 Bitmap／JPEG／WebView）。`app_process` 結束前必須等 frame thread 釋放完畢否則崩潰。
+- **架構**：`DisplayServer` 將虛擬螢幕設為 352×800（等比例 density），避免把小 encoder `Surface` 接到全尺寸螢幕時被裁切（首輪實測踩過），座標仍以 540 點正規化。觀看時啟動以 `Surface` 為輸入的 MediaCodec AVC 編碼（上限 15 fps、目標 250 kb/s CBR、10 秒關鍵幀、停用重複幀），stdout 帶 `generation` 標記（防止舊封包進新解碼器），`AgentPreview` 直接解碼到 `TextureView`（不經 Bitmap／JPEG／WebView）。`app_process` 結束前必須等 frame thread 釋放完畢否則崩潰。
 - **接手**：尋找背景螢幕可見 root task，執行 `am display move-stack <id> 0` 並驗證搬至 display 0；與 `ScreenActor` 共用鎖，後續動作回傳 `taken_over`（不靜默續跑，也不丟橋接例外）。
 - **模擬器量測（API 36，各 3 次）**：靜止時 pi CPU 0–0.15%、23.4–24.0 秒零新幀；持續捲動時 pi ~23%、`media.swcodec` 17–22%、14.1–15.0 fps、363–574 kb/s；首幀回呼 662–977 ms；暖機 PSS pi 112–113 MiB、shell 88 MiB。**尚未在 S24 / API 37 實機量測**（耗電、鎖屏、旋轉、`FLAG_SECURE` App）。
 
