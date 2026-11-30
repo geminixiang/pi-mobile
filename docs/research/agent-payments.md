@@ -27,7 +27,7 @@
 | mika | 三層：模型宣告 `request_confirmation`；程式在每個寫入動作前用**詞表**判斷（支付、付款、下单、结算…，加上 `[¥￥$＄]\d` 和 `\d元`）；付款一律 `hand_to_user`；排程中一律拒絕 | 否：詞表幾乎全是簡體中文 | wangzan101/mika@65c65b0 `core/gate/IrreversibleDetector.kt:42-48,108`、`core/action/ConfirmDecision.kt:69,92` |
 | Skyvern | 停下後由模型分類停的原因，付款類的停止不能被推翻 | 是（模型判斷） | Skyvern-AI/skyvern@fa49c52 `forge/taskv3/goal_check.py:499` |
 | browser-use、droidrun | 機密資料用佔位符，模型看不到；限制能去的網域 | 不處理付款 | browser-use@e717df1 `agent/service.py:224`；droidrun@e340042 `system.jinja2:73` |
-| mobile-use、mobile-mcp、UI-TARS、midscene | 沒有付款關卡（UI-TARS 只有通用的 `call_user`；midscene 明確不支援 `Take_over`） | 未記載 | 各 repo，見研究暫存 |
+| mobile-use、mobile-mcp、UI-TARS、midscene | 沒有付款關卡（UI-TARS 只有通用的 `call_user`；midscene 明確不支援 `Take_over`） | 不適用 | 各 repo，見研究暫存 |
 
 ## 平台本身給的訊號（不靠語言）
 

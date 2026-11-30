@@ -23,8 +23,8 @@
 | [container2wasm](https://github.com/container2wasm/container2wasm) | Apache-2.0，v0.8.5（2026-11-04） | 任何 Docker 映像（Debian、`apt`、x86_64、riscv64） | **要** | 瀏覽器裡的網路堆疊「只在 Chrome 測過」 | 最真，但要跨來源隔離；QEMU 版預留 2.3 GB 記憶體，iPhone 可能被系統殺掉 |
 | [Wasmer SDK](https://github.com/wasmerio/wasmer-sdk) | 改過的 MIT（月活破百萬要標示 Wasmer） | 編成 wasm 的 bash、coreutils、Python 3.13，不是 Linux | **要** | `http`、`wisp` | 最快，但沒有套件管理器，只能用他們 registry 裡的套件 |
 | [linux-wasm](https://github.com/joelseverin/linux-wasm) | GPL-2.0 | Linux 核心直接編成 wasm，只有 BusyBox | **要** | 沒有 | 作者說「遲早會當掉」，先觀望 |
-| Pyodide、almostnode | MPL-2.0、MIT | 只有 Python／只有 Node 的 API | 無 | fetch | 補充用，不能取代 shell |
-| CheerpX／WebVM、BrowserPod | 引擎是商業授權 | x86 Debian | 無 | 無 | 引擎不開源，排除 |
+| Pyodide、almostnode | MPL-2.0、MIT | 只有 Python／只有 Node 的 API | 不適用 | fetch | 補充用，不能取代 shell |
+| CheerpX／WebVM、BrowserPod | 引擎是商業授權 | x86 Debian | 未查 | 未查 | 引擎不開源，排除 |
 
 - **SharedArrayBuffer 是分水嶺**：Android WebView 一個 app 只有一個渲染程序，過去沒辦法跨來源隔離（[說明](https://hermit.chimbori.com/help/known-issues)）；有二手消息說 WebView 156 加了允許清單，沒驗證。iOS 上 `capacitor://` 的回應加 COOP／COEP 能不能讓頁面變成 `crossOriginIsolated`，也沒確認（[Capacitor #5502](https://github.com/ionic-team/capacitor/discussions/5502)）。
 - 沒找到任何一個在手機 WebView 上的效能數字。
