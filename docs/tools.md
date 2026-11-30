@@ -199,7 +199,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 | `read_agent` | 電腦上的 agent（只在有電腦的 Bot） | 一個 agent 的狀態和終端機最後幾行；背景指令是結束碼和輸出最後幾行 | 唯讀 | |
 | `tell_agent` | 電腦上的 agent（只在有電腦的 Bot） | 交辦任務給閒著的 agent，多行也當成一則送出 | 直接 | 工作中、等使用者、狀態不明時拒絕 |
 | `answer_agent` | 電腦上的 agent（只在有電腦的 Bot） | 替使用者回答 agent 在等的批准或問題：從畫面讀出選項，用方向鍵移到第幾個再按 Enter | 直接 | 排程叫醒的那一輪拒絕；「不要再問」「自動模式」要 `stop_asking` |
-| `read`、`write`、`edit`、`bash` | 電腦或檔案 | Bot 的資料夾：選了電腦時在電腦上，沒有時在手機上：Android 是 pi-linux 裡的 Alpine（`/workspace/<資料夾>`，`src/agent/sandbox/linux.ts`），iOS 是原生資料夾加 just-bash（`files/`）；pi-durable 的 coding tools。直接模式的電腦上，`bash` 跑超過 10 秒就轉到背景（`src/jobs/`），對話裡那一行顯示「背景執行中」和停止鈕，跑完叫醒 Bot，最多 2 小時 | 直接，只在 Bot 自己的資料夾裡 | `bash` |
+| `read`、`write`、`edit`、`bash` | 電腦或檔案 | 選了電腦就用電腦上的資料夾。Android 手機 Bot 用 Alpine Linux（`/workspace/<資料夾>`），可用 `apk` 安裝共用套件，`/tmp` 不保證留到下次。iOS 用原生資料夾和 just-bash。手機上的 `bash` 同步等指令結束，不能留下背景工作。直接模式的電腦上，`bash` 超過 10 秒轉到背景，跑完叫醒 Bot，最多 2 小時（`src/jobs/`） | 直接；以 Bot 的資料夾為工作目錄 | `bash` |
 | `read_attachment` | 固定開啟 | 讀附件的其他段落、頁數、搜尋，或把 PDF 頁面轉成圖 | 唯讀 | |
 | `scan_document` | 固定開啟 | 打開掃描畫面，掃完變成附件 | 開畫面 | |
 | `read_skill` | 固定開啟 | 讀一份 skill | 唯讀 | |

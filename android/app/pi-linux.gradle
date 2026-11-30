@@ -28,7 +28,7 @@ def checked = { File dir, String source ->
 
 def pinned = {
     def pinFile = new File(rootDir, "pi-linux.json")
-    if (!pinFile.isFile()) throw new GradleException("Linux is on (-PpiLinux=true) but ${pinFile} is missing: pin a pi-linux release there, or set PI_LINUX_DIR to a local artifact.")
+    if (!pinFile.isFile()) throw new GradleException("Linux is enabled but ${pinFile} is missing: pin a pi-linux release there, or set PI_LINUX_DIR to a local artifact.")
     def pin = new JsonSlurper().parse(pinFile)
     if (!(pin.tag instanceof String) || !(pin.url instanceof String) || !(pin.sha256 ==~ /[0-9a-f]{64}/)) throw new GradleException("${pinFile} needs tag, url and a lowercase sha256.")
     def cache = new File(System.getProperty("user.home"), ".cache/pi-mobile/pi-linux/${pin.sha256}")
@@ -61,9 +61,8 @@ def pinned = {
 def githubHosts = new JsonSlurper().parse(new File(rootDir.parentFile, "sandbox/egress/github-hosts.json"))
 def githubSigning = githubHosts.hosts.collect { "${it.host}=${it.auth}" }.join(",")
 
-def wanted = findProperty("piLinux")
 def localDir = System.getenv("PI_LINUX_DIR")
-def enabled = wanted != null ? wanted.toString() == "true" : localDir != null
+def enabled = findProperty("piLinux")?.toString() != "false"
 def linux = enabled ? (localDir ? checked(file(localDir), "PI_LINUX_DIR=${localDir}") : pinned()) : null
 def record = new File(buildDir, "pi-linux.txt")
 if (linux) {

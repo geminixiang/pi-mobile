@@ -16,10 +16,10 @@ npm ci --ignore-scripts
 
 `build-android.sh` 建的開發版會開啟 WebView 遠端除錯，可以用 `test/device/ui.sh` 在手機上操作測試。有發布金鑰（`~/.config/pi-mobile/release.env`）時，它用發布金鑰簽章、版本號跟 `package.json` 一樣（名稱加 `-dev`），所以開發版和正式版可以互相覆蓋安裝，不刪手機上的資料；沒有金鑰時用本機的 debug keystore，這樣的開發版和正式版不能互相覆蓋，換的時候要先移除，資料會一起清掉。
 
-**手機上的 Linux（原型，分支 `linux-env`）**：預設不帶 Linux，建置也不下載任何東西，app 跟 main 一樣（不註冊 `Linux` 外掛，手機 Bot 用 just-bash）。`-PpiLinux=true`（或 `ORG_GRADLE_PROJECT_piLinux=true`）時帶 pi-linux，Android 手機上的 Bot 用它跑檔案工具和 bash（`android/app/pi-linux.gradle`、`LinuxPlugin.kt`、`linux/LinuxService.kt` 在 `:linux` 程序）。用的是 `android/pi-linux.json` 釘住的 pi-linux release：第一次下載到 `~/.cache/pi-mobile/pi-linux/<SHA-256>/`、核對 tarball 的 SHA-256 再解開，之後用快取。開發 pi-linux 時用 `PI_LINUX_DIR` 指向本機的 embed 成品，它優先於釘住的版本（只設 `PI_LINUX_DIR` 也算打開；`-PpiLinux=false` 一律關掉）。不論來源，建置都核對成品的格式、ABI、JNI 類別名稱和每個檔案的大小與 SHA-256，少檔、多檔、對不上都會停下來。
+**Android 的手機 Bot 用 Alpine Linux**：開發版和正式版預設都帶 pi-linux，從 `android/pi-linux.json` 讀取釘住的版本。第一次下載到 `~/.cache/pi-mobile/pi-linux/<SHA-256>/`，先核對 tarball 的 SHA-256 再解開，之後用快取。開發 pi-linux 時用 `PI_LINUX_DIR` 指向本機的 embed 成品。要測 just-bash 或不下載，可明確傳 `-PpiLinux=false`（或 `ORG_GRADLE_PROJECT_piLinux=false`）。Linux 開啟時會核對 ABI、JNI 類別、檔案大小與 SHA-256，核對失敗就停止建置。
 
 ```sh
-ORG_GRADLE_PROJECT_piLinux=true ./scripts/build-android.sh
+ORG_GRADLE_PROJECT_piLinux=false ./scripts/build-android.sh
 PI_LINUX_DIR=~/github/pi-linux/build/embed-artifact ./scripts/build-android.sh
 ```
 

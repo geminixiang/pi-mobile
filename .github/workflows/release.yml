@@ -72,6 +72,10 @@ jobs:
           PI_MOBILE_RELEASE_ENV: ${{ runner.temp }}/release.env
         run: |
           scripts/release-android.sh
+          entries=$(unzip -Z1 "pi-mobile-$VERSION.apk")
+          for entry in lib/arm64-v8a/libpilinux.so lib/arm64-v8a/libpilinux_embed.so assets/pi-linux/rootfs.tgz; do
+            grep -Fxq "$entry" <<< "$entries" || { echo "::error::missing $entry in the Android release APK"; exit 1; }
+          done
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           "$apksigner" verify --print-certs "pi-mobile-$VERSION.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 > cert.sha256
           [ -s cert.sha256 ] || { echo "::error::no signing certificate in the APK"; exit 1; }

@@ -3,6 +3,8 @@ set -e
 cd "$(dirname "$0")/../.."
 PORT=$1
 shift
+BOT_NAMES=$(node -e 'const p = process.env.TOOL_COST_BOT_PREFIX; console.log(JSON.stringify(p ? [p + " 全開", p + " 全關"] : ["量測全開", "量測全關"]));')
+MODEL=$(node -e 'const { LINUX_TEST_PROVIDER: p, LINUX_TEST_MODEL: m } = process.env; console.log(JSON.stringify(p && m ? [p, m] : null));')
 SERVICES=$(for service in "$@"; do printf '"%s",' "$service"; done)
 CDP_PORT=$PORT ./test/device/ui.sh "async () => {
 	const rt = window.piRuntime;
@@ -16,31 +18,34 @@ CDP_PORT=$PORT ./test/device/ui.sh "async () => {
 	};
 	const prompt = async (name) => {
 		await open(name);
+		const model = ${MODEL};
+		if (model) await window.piController.setModel(...model);
 		let view;
 		const stop = window.piController.subscribe((v) => (view = v));
-		await sleep(300);
 		const n = view?.entries?.length ?? 0;
-		type('你好，一個字回答');
-		await sleep(200);
-		click('送出');
-		await until(() => busy(), 20000).catch(() => 0);
-		await until(() => !busy(), 120000);
-		await sleep(800);
-		stop();
-		const usage = (view?.entries ?? []).slice(n).find((e) => e.kind === 'pi.assistant')?.model?.[0]?.usage;
-		return usage ? usage.input + usage.cacheRead + usage.cacheWrite : 0;
+		const answer = () => (view?.entries ?? []).slice(n).find((e) => e.kind === 'pi.assistant' && e.model?.[0]?.stopReason !== 'error')?.model?.[0];
+		try {
+			await window.piController.send([{ type: 'text', text: '你好，一個字回答' }]);
+			if (!await until(() => answer() && !view.docs['pi.live']?.run, 28000)) {
+				await window.piController.stop();
+				throw new Error('模型沒有完成工具成本量測：' + name);
+			}
+			const usage = answer()?.usage;
+			if (!usage?.totalTokens) throw new Error('模型沒有回報工具成本：' + name);
+			return usage.input + usage.cacheRead + usage.cacheWrite;
+		} finally {
+			stop();
+		}
 	};
-	await rt.createBot({ name: '量測全開', job: '', avatar: 'coder' });
-	await rt.createBot({ name: '量測全關', job: '', avatar: 'coder' });
-	const bots = await rt.bots();
-	const full = bots.find((b) => b.name === '量測全開').id;
-	const bare = bots.find((b) => b.name === '量測全關').id;
+	const [fullName, bareName] = ${BOT_NAMES};
+	const full = await rt.createBot({ name: fullName, job: '', avatar: 'coder' });
+	const bare = await rt.createBot({ name: bareName, job: '', avatar: 'coder' });
 	for (const service of [${SERVICES}]) await rt.setToolset(full, service, true);
 	for (const t of await rt.toolsets(bare)) if (t.kind === 'builtin') await rt.setToolset(bare, t.id, false);
 	const cost = await rt.toolCost(full);
 	const toolsets = await rt.toolsets(full);
-	const allOn = await prompt('量測全開');
-	const allOff = await prompt('量測全關');
+	const allOn = await prompt(fullName);
+	const allOff = await prompt(bareName);
 	await rt.removeBot(full);
 	await rt.removeBot(bare);
 	const rows = Object.entries(cost).map(([extension, c]) => {

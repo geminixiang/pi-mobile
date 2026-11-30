@@ -26,7 +26,7 @@
 
 **為什麼用 Capacitor？** WebView 是 pi-ai 正式支援的瀏覽器環境，串流和 WASM 都能直接用。
 
-### 手機上的 Linux（Android，原型：分支 `linux-env`）
+### 手機上的 Linux（Android）
 
 Android 上，手機 Bot 的 `read`、`write`、`edit`、`bash` 跑在 pi-linux 的 Alpine Linux（aarch64）裡；工具和工具組都沒變，iOS 照舊是原生資料夾加 just-bash（iOS 不能執行下載的程式）。
 
@@ -39,7 +39,7 @@ Android 上，手機 Bot 的 `read`、`write`、`edit`、`bash` 跑在 pi-linux 
 - **GitHub 用使用者的身分，token 不進 guest**：跟電腦上的容器同一個做法，只是 egress 在 `:linux` 裡（`linux/EgressProxy.kt`）。guest 的環境只有假的東西：`HTTPS_PROXY=http://pi:<密語>@127.0.0.1:<port>`、`GH_TOKEN=injected-by-pi-linux`、指向 `/etc/ssl/certs/ca-certificates.crt` 的 CA 變數（`linux/Egress.kt`）。proxy 沒有密語就回 407（手機上別的 app 也連得到 loopback）；`sandbox/egress/github-hosts.json` 列的 GitHub 主機在 proxy 解開 TLS，拿掉 guest 給的 `Authorization`、換上真的 token，其他主機原封不動轉過去。連不上的主機（例如手機的 DNS 壞了）先回 502 和原因，不先說「已連線」；`GET https://…` 這種不走 CONNECT 的請求（busybox `wget`）回 400，說要用 CONNECT（curl、git）。token 的主人還是 `Workplaces.network.githubToken`：Bot 的操作開 session 時帶著（`Linux.open({ token, github })`，沒有 token 是空字串、照匿名送、GitHub 的 401 自己說話），背景的操作不帶、不改；`:linux` 只放在記憶體、隨 instance 關掉。leaf 憑證由 pi Linux CA 簽，CA 的私鑰在 AndroidKeyStore 拿不出來，憑證本身（公開的）存 `filesDir/linux/ca.pem`、一個 instance 第一次有 GitHub 的 CONNECT 時才檢查並補進 guest 的 bundle（`/bin/sh` 跑一次，已經有就不改）。KeyStore 的 CA、根憑證和各主機的 leaf 一個 `:linux` 程序只載一次（`LeafCertificates`），開 instance 只多綁一個 loopback port。proxy 跟 instance 同生共死，沒有 Linux 工作時什麼都不聽。
 - **量到的成本**：第一次安裝 rootfs 和 pi-env 0.57 s（S24）；`apk add go git` 約 29 s、下載約 123 MiB、磁碟多 361 MB；同一個 CPU 工作在背景比在前景慢 1.3 倍（S24，`:linux` 在背景時多半在小核）；冷的 `go test` 一個中型 Go repo 約 2 分鐘、`:linux` PSS 峰值 914 MB（模擬器，guest 記憶體上限 `MemTotal/8`）。
 - **還沒量的**：S24 上螢幕關著的真實回合、Doze（有沒有電池豁免）、背景回合的 cpuset 和溫度、一次工作的耗電。
-- **建置**：只有 `-PpiLinux=true` 時才帶 Linux，用 `android/pi-linux.json` 釘住的 pi-linux release（下載到快取、核對 SHA-256）；`PI_LINUX_DIR` 是開發時的本機成品。`android/app/pi-linux.gradle` 核對格式、ABI、JNI 類別和每個檔案的大小與 SHA-256，少一個、多一個或對不上都停下；沒打開時不下載、app 跟 main 一樣。原型和日常的 app 並存安裝：`scripts/build-linux-side.sh`（`dev.geminixiang.pimobile.linux`、「pi Linux」）。
+- **建置**：Android 預設帶 Linux，用 `android/pi-linux.json` 釘住的版本；`PI_LINUX_DIR` 可改用本機成品，`-PpiLinux=false` 則明確改用 just-bash 且不下載。`android/app/pi-linux.gradle` 核對 ABI、JNI 類別和每個檔案的大小與 SHA-256；正式版 workflow 也檢查 APK 內有 Linux。要和日常 App 並存測試，用 `scripts/build-linux-side.sh`（`dev.geminixiang.pimobile.linux`、「pi Linux」）。
 
 ### 電腦
 
