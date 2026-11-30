@@ -17,7 +17,7 @@ Read the evidence, not your impression:
 - the memory files with `type: feedback` (the user's corrections), AGENTS.md;
 - the code itself, for the red flags in `../architect/references/design-red-flags.md`.
 
-Group them into classes. A class counts once it has happened twice.
+Group related mistakes. Include a group only after the same kind of mistake has happened twice.
 
 ## Fix each class at the highest level that works
 

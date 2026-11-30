@@ -7,13 +7,13 @@ description: Find what a pi-mobile change could break beyond its diff (other too
 
 Adapted from the `blast-radius` skill in [pstack](https://github.com/cursor/plugins/tree/main/pstack/skills/blast-radius) by Lauren Tan ([@poteto](https://github.com/poteto)), MIT License (`../PSTACK-LICENSE`). The method is hers; the pi-mobile specifics are ours.
 
-Listing callers is not the job; `git grep` does that in a second. The job is the breakage grep does not show.
+List callers with `git grep`. Then check for failures that the caller list cannot reveal.
 
 ## Do not trust your own write-up
 
 A write-up that sounds right reads the same whether or not it is true. Find the one or two facts the change's safety depends on and get each as far down this list as is cheap, then say where it stopped:
 
-1. You said so. Worth nothing alone.
+1. An assertion alone is not evidence.
 2. You pointed at the line: a real `file:line`, or the library's source in `node_modules`.
 3. You walked the bad case step by step and it does not reach.
 4. You ran it: a script, a node test, or `npm run check` with the old code put back.

@@ -190,4 +190,4 @@ npm run check                # tsc and stylelint
 npx stylelint "src/**/*.css" "packages/*/src/**/*.css" --fix
 ```
 
-A visual change is checked on a device (`./test/device/ui.sh`, screenshots), not only by the linter.
+A visual change is checked with the linter and on a device. Use `./test/device/ui.sh` and take screenshots.

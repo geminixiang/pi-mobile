@@ -21,7 +21,7 @@ Build a real model of every part the change touches before sketching.
 
 ## 2. Sketch at least two shapes
 
-Write the caller's usage first (a tool's `execute`, a native call, a component), then derive types and signatures, with `throw new Error("not implemented")` bodies. Two structurally different candidates at least, whole shapes rather than variations of one.
+First show how a tool's `execute`, a native call, or a component uses the design. Then derive the types and signatures, using `throw new Error("not implemented")` for the bodies. Sketch at least two complete, structurally different designs.
 
 For a design that crosses several tools, plugins, or both platforms, get independent candidates or reviews from pi agents in Rex, each with a different lens (simplify, user and platform, implementation), told not to edit the repo:
 
@@ -31,7 +31,7 @@ rex new design-simplify -c "$PWD" -- pi --name design-simplify --exclude-tools e
 
 Each writes its answer to a file you named; wait for the files, read them, then `rex kill design-simplify …`. Give each the same grounding, the question, and the repo rules (AGENTS.md). Their disagreements are the signal.
 
-Screen every candidate against [`references/design-red-flags.md`](references/design-red-flags.md). Prefer the one that hides more behind a smaller surface and leaves one owner per decision.
+Screen every candidate against [`references/design-red-flags.md`](references/design-red-flags.md). Prefer the one that hides more behind a smaller interface and leaves one owner per decision.
 
 ## 3. Agree
 
@@ -39,7 +39,7 @@ Write one page per [`references/rationale-template.md`](references/rationale-tem
 
 ## 4. Implement against the sketch
 
-The agreed sketch is the contract. A parameter or branch it did not anticipate is a signal to surface, not friction to absorb: was the sketch wrong, the requirement missed, or the code overreaching? Each step is its own commit with `npm run check` passing, and a fix comes with a test that fails on the old code.
+The agreed sketch is the contract. Raise any parameter or branch the sketch did not anticipate. Check whether the sketch is wrong, the requirement was missed, or the code does more than required. Each step is its own commit with `npm run check` passing, and a fix comes with a test that fails on the old code.
 
 ## 5. Scrap when the shape is wrong
 

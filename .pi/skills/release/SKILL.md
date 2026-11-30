@@ -9,7 +9,7 @@ Paths are from the repo root; `adb` is `~/Library/Android/sdk/platform-tools/adb
 APK is not debuggable, so everything measured runs on a dev build of the same commit.
 
 1. **Bump**: `npm version <x.y.z> --no-git-tag-version` (package.json and package-lock.json). Do it before the dev
-   build: the dev build takes its versionCode from package.json (`0.11.3` → 1103), so it installs over the phone's
+   build: the dev build takes its versionCode from package.json (for example, `0.11.3` gives 1103), so it installs over the phone's
    current release and the official APK installs over it later. Android refuses a lower versionCode.
 2. **Notes**: `docs/releases/<x.y.z>.md`, copied from the previous one: a one-line summary, the community notice, 下載
    (version numbers changed), 這一版有什麼 or 修正, 要注意. Written for users in zh-TW: what changed for them, not the

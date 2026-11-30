@@ -12,8 +12,8 @@ from `CDP_PORT` (default 9333).
 
 ## Devices
 
-- **Phone**: real measurements and real data. Nothing asks before a write, so a test question that writes (a calendar
-  event, a reply, a schedule, a push, a database row) does it for real: ask only for writes the user agreed to, and
+- **Phone**: real measurements and real data. The app does not ask before a write. A test question that writes (a calendar
+  event, a reply, a schedule, a push, a database row) changes real data. Ask only for writes the user agreed to, and
   undo them after. Calendar writes go only to the test calendar the user named; it may be locked or in use by another
   agent, so ask before using it.
 - **Emulator** (`emulator-5554`): anything destructive, alarms and timers, root, filling the disk. Its numbers are
