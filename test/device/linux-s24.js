@@ -125,6 +125,18 @@ async function detach() {
 }
 
 async function attach() {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await attachOnce();
+		} catch (error) {
+			if (attempt === 3 || controller.signal.aborted) throw error;
+			report(`retry attach after: ${error}`);
+			await front();
+		}
+	}
+}
+
+async function attachOnce() {
 	await detach();
 	const pid = await shell("pidof", pkg);
 	assert(/^\d+$/.test(pid), "pi main process missing");
