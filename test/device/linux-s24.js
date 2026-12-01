@@ -176,6 +176,7 @@ const logs = async () => (await adb("logcat", "-d", "-v", "epoch", "-s", "pi-lin
 const routes = (log) => log.split("\n").filter((line) => line.includes("linux.session id="));
 const charge = (sample) => Number(sample.battery.match(/Charge counter:\s*(\d+)/i)?.[1] ?? NaN);
 const powerState = async () => shell("dumpsys power | grep 'mWakefulness=' | head -1");
+const displayOff = (state) => state.includes("Asleep") || state.includes("Dozing");
 const exemption = (allowed) => shell("cmd deviceidle whitelist", `${allowed ? "+" : "-"}${pkg}`);
 
 async function newBot(label) {
@@ -253,7 +254,7 @@ async function awake() {
 
 async function asleep() {
 	await shell("input keyevent KEYCODE_SLEEP");
-	await until("display to sleep", async () => (await powerState()).includes("Asleep"), 4);
+	await until("display to sleep", async () => displayOff(await powerState()), 4);
 	return deviceTime();
 }
 
@@ -356,7 +357,7 @@ async function cleanup() {
 		await attempt("remove test bots", async () => {
 			await attach();
 			await cdp(`const s = window.linuxS24; if (s?.running) await s.bot.stop();
-			const ids = (await window.piRuntime.bots()).filter((b) => b.name.startsWith(${json(`${prefix} `)})).map((b) => b.id);
+			const ids = (await window.piRuntime.bots()).filter((b) => /^tmp linux [0-9a-f]{8} /.test(b.name)).map((b) => b.id);
 			for (const id of ids) await window.piRuntime.removeBot(id);
 			return ids.length;`, 45_000);
 		});
@@ -480,7 +481,7 @@ async function main() {
 		const state = await finish("screen-off", 15);
 		const completed = Number(toolText(state).match(/done-after-silence (\d+)/)?.[1]);
 		await save("screen-off-outcome.json", { route, off, completed, beforeWake: beforeWake.deviceSeconds });
-		assert(completed > off && completed <= beforeWake.deviceSeconds && beforeWake.power.includes("Asleep"), "no bash completion while the display was off");
+		assert(completed > off && completed <= beforeWake.deviceSeconds && displayOff(beforeWake.power), "no bash completion while the display was off");
 		assert(state.entries.filter((e) => e.calls.some((c) => c.name === "bash")).length === 1, "screen-off command reran");
 	});
 	await step("home", 100, async () => {
