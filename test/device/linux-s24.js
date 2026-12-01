@@ -23,6 +23,7 @@ const lock = emulated ? "/tmp/pi-emulator.lock" : `/tmp/pi-linux-s24-${serial.re
 const prefix = `tmp linux ${randomUUID().slice(0, 8)}`;
 const run = promisify(execFile);
 const started = Date.now();
+const UNLOCK_SECONDS = 90;
 const steps = [];
 const problems = [];
 const controller = new AbortController();
@@ -63,7 +64,7 @@ const wait = (ms) => {
 
 async function step(name, seconds, work, required = false) {
 	const at = Date.now();
-	deadline = Math.min(started + 26 * 60_000, at + seconds * 1000);
+	deadline = Math.min(started + 26 * 60_000, at + (seconds + (emulated ? 0 : UNLOCK_SECONDS)) * 1000);
 	report(`start ${name}`);
 	try {
 		controller.signal.throwIfAborted();
@@ -102,9 +103,16 @@ async function cdp(body, timeout = 4000) {
 	}
 }
 
-async function front() {
+async function unlocked() {
 	await shell("input keyevent KEYCODE_WAKEUP");
 	await shell("wm dismiss-keyguard");
+	if (emulated || !(await shell("dumpsys window policy")).includes("showing=true")) return;
+	report("waiting for the user to unlock the phone");
+	await until("the phone unlocked by the user", async () => !(await shell("dumpsys window policy")).includes("showing=true"), UNLOCK_SECONDS);
+}
+
+async function front() {
+	await unlocked();
 	await shell("am start -W -n", activity);
 }
 
@@ -240,8 +248,7 @@ async function starting(marker, previous) {
 }
 
 async function awake() {
-	await shell("input keyevent KEYCODE_WAKEUP");
-	await shell("wm dismiss-keyguard");
+	await unlocked();
 }
 
 async function asleep() {
