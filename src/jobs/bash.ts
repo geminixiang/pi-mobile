@@ -1,6 +1,5 @@
-import type { Context } from "@earendil-works/chord/context";
-import { type Static, Type } from "typebox";
-import type { ConversationId, ToolExecutionApi, ToolExecutionResult } from "@earendil-works/pi-durable";
+import { Type } from "typebox";
+import type { ConversationId, ToolExecutionApi, ToolExecutionResult, ToolRegistration } from "@earendil-works/pi-durable";
 import { HostCommands } from "../computer/commands.ts";
 import type { Workplace } from "../agent/workplaces.ts";
 import { watch } from "../triggers/watch.ts";
@@ -24,8 +23,7 @@ export const JOB_BASH_PARAMETERS = Type.Object(
 	{ additionalProperties: true },
 );
 
-type Args = Static<typeof JOB_BASH_PARAMETERS>;
-type Execute = (args: Args, api: ToolExecutionApi, context: Context) => Promise<ToolExecutionResult>;
+type Execute = ToolRegistration<typeof JOB_BASH_PARAMETERS>["execute"];
 
 export function jobsOnComputers(execute: Execute, workplace: (conversationId: string) => Workplace | undefined, triggers: TriggerHost, waitFor: (conversationId: ConversationId, job: string) => void): Execute {
 	return async (args, api, context) => {

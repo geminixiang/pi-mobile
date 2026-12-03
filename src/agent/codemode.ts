@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { type CodemodeRemote, type CodemodeRemoteExchange, RemoteCodemodeSandbox } from "@earendil-works/pi-codemode/portable";
-import { defineExtension, hook, type ToolExecutionResult, ToolTask } from "@earendil-works/pi-durable";
+import { defineExtension, hook, ToolTask } from "@earendil-works/pi-durable";
 import { appSection } from "../section.ts";
 import { adopt } from "./tools/common.ts";
 import { createCodemodeTool } from "@earendil-works/pi-durable/codemode";
@@ -123,7 +123,10 @@ function scriptHint(name: string): string {
 	return `${name} is not offered to you directly. If it is listed among the codemode tools, call it from a codemode script: await tools.${name}({ ...args }). Otherwise there is no such tool here.`;
 }
 
-export function withSilenceHint(result: ToolExecutionResult): ToolExecutionResult {
+type CodemodeResult = Awaited<ReturnType<ReturnType<typeof createCodemodeTool>["execute"]>>;
+
+export function withSilenceHint(result: CodemodeResult): CodemodeResult {
+	if ("kind" in result) return result;
 	const [header, ...shown] = result.output ?? [];
 	if (result.isError || shown.length > 0 || header?.type !== "text") return result;
 	return { ...result, output: [header, { type: "text", text: NOTHING_SHOWN }] };
