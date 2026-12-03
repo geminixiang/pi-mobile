@@ -1,23 +1,51 @@
 import type { AssistantMessage, AssistantMessageEventStream, Context, Message, Models } from "@earendil-works/pi-ai";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 
-const THOUGHT = /<(thinking|thinking_mode)>[\s\S]*?<\/\1>\s*/g;
-const THOUGHT_OPENINGS = ["<thinking>", "<thinking_mode>"];
+const THOUGHT_TAGS = [
+	{ open: "<thinking>", close: "</thinking>" },
+	{ open: "<thinking_mode>", close: "</thinking_mode>" },
+];
 const CALL_MARKUP = /^\s*(<invoke name=|<function_calls>)/;
 const CALL_CLOSER = "</invoke>";
 // why: pi-durable retries only an error whose message pi-ai's isRetryableAssistantError knows, and "ended without" is one of its patterns; the words before it are what the user reads on the retried line
 const CALL_NOT_MADE = "模型把工具呼叫寫成了文字，沒有執行 (the reply ended without a tool call)";
 
 export function spokenText(text: string): string {
-	const said = text.replace(THOUGHT, "");
-	return isCallMarkup(said) || opensThought(said) ? "" : said;
+	const said = withoutThought(text);
+	return isCallMarkup(said) ? "" : said;
 }
 
 const isCallMarkup = (said: string) => CALL_MARKUP.test(said) || said.trim() === CALL_CLOSER;
 
-function opensThought(said: string): boolean {
-	const [firstLine = ""] = said.trimStart().split("\n");
-	return THOUGHT_OPENINGS.some((tag) => firstLine.trimEnd().endsWith(tag));
+function withoutThought(text: string): string {
+	if (!THOUGHT_TAGS.some(({ open }) => text.includes(open))) return text;
+	const [leading = "", ...parts] = text.split("<");
+	const visible = [leading];
+	const pending: string[] = [];
+	const closers: string[] = [];
+	for (const part of parts) {
+		const token = `<${part}`;
+		const close = closers.at(-1);
+		if (close && token.startsWith(close)) {
+			closers.pop();
+			if (closers.length === 0) {
+				visible.push(token.slice(close.length).trimStart());
+				pending.length = 0;
+				continue;
+			}
+		}
+		const tag = THOUGHT_TAGS.find(({ open }) => token.startsWith(open));
+		if (tag) closers.push(tag.close);
+		(closers.length ? pending : visible).push(token);
+	}
+	const before = visible.join("");
+	const [opening, ...inside] = pending;
+	if (opening === undefined) return before;
+	if (before.trim() === "") return "";
+	const [line = ""] = opening.slice(opening.indexOf(">") + 1).split("\n", 1);
+	const nested = inside.some((token) => THOUGHT_TAGS.some(({ open, close }) => token.startsWith(open) || token.startsWith(close)));
+	if (line.trim() && !nested) return before + pending.join("");
+	return before.trimStart().includes("\n") ? before : "";
 }
 
 export function spokenBlocks<Block extends { type: string }>(content: readonly Block[]): Block[] {
@@ -60,6 +88,6 @@ const orNotMade = (message: AssistantMessage): AssistantMessage => (callNotMade(
 function callNotMade(message: AssistantMessage): boolean {
 	if (message.content.some((block) => block.type === "toolCall")) return false;
 	if (message.stopReason === "toolUse") return true;
-	const words = message.content.flatMap((block) => (block.type === "text" ? [block.text.replace(THOUGHT, "")] : [])).filter((text) => text.trim() !== "" && !opensThought(text));
+	const words = message.content.flatMap((block) => (block.type === "text" ? [withoutThought(block.text)] : [])).filter((text) => text.trim() !== "");
 	return message.stopReason === "stop" && words.length > 0 && words.every(isCallMarkup);
 }
