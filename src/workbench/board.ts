@@ -1,5 +1,5 @@
 import { contentText, type ToolCall } from "@earendil-works/pi-ai";
-import type { ConversationId, EntryRecord } from "@earendil-works/pi-durable";
+import type { ConversationId, EntryRecord, ToolSlot } from "@earendil-works/pi-durable";
 import { entryText, isWrite, message, toolCalls } from "../agent/entries.ts";
 import type { PendingForm } from "../agent/forms.ts";
 import { pageCards } from "../interaction/pages.ts";
@@ -34,7 +34,7 @@ type Living = { schedule: string; at: number | undefined };
 
 type Staged = Card | { key: typeof FOLDER; kind: "folder" };
 
-type LiveTool = { callId: string; name: string; status: "pending" | "running" | "done"; output?: string };
+type LiveTool = Pick<ToolSlot, "callId" | "name" | "status" | "output">;
 
 export type Sources = {
 	bot: ConversationId;

@@ -151,7 +151,14 @@ export function createPhoneCodemode(label: (tool: string, extension: string, con
 		],
 		tools: [
 			adopt(
-				{ ...codemode, parameters, execute: async (...[args, api, context]: Parameters<typeof codemode.execute>) => withSilenceHint(await codemode.execute({ ...args, code: returnLast(args.code) }, api, context)) },
+				{
+					...codemode,
+					parameters,
+					execute: async (...[args, api, context]: Parameters<typeof codemode.execute>) => {
+						const result = await codemode.execute({ ...args, code: returnLast(args.code) }, api, context);
+						return result.kind === undefined ? withSilenceHint(result) : result;
+					},
+				},
 				{ groups: "always", effect: "direct", needs: [] },
 			),
 		],
