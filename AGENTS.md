@@ -78,7 +78,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 | No effect hook, timer outside `pi-mobile-base/time`, ref callback with dependencies or constant `useSyncExternalStore` snapshot (docs/effects.md) | `test/code-rules.ts` |
 | Removing a bot retires every per-bot doc | `test/code-rules.ts` |
 | Only `src/agent/bots.ts` and the runtime touch the bot index (`BotIndex`); others read live bots with `botsIn` or `runtime.bots()` | `test/code-rules.ts` |
-| Every prompt section is an `appSection` within its budget, even in a crowded app; the prompt fits `PROMPT_BUDGET` and matches its snapshot | `test/code-rules.ts`, `test/prompt.ts` |
+| Prompt `appSection`s fit individual and total (`PROMPT_BUDGET`) budgets even when crowded; the prompt snapshot requires answers before follow-up `ask_user` | `test/code-rules.ts`, `test/prompt.ts` |
 | Only `src/triggers/` touches the schedules (`TriggerDoc`; others use `triggersOf`, `editTriggers`), only `src/items/` and the trigger runner touch the items (`ItemDoc`) | `test/code-rules.ts` |
 | A JSX `style` sets only `--custom-properties`; a `transition` never names a layout property | `test/code-rules.ts`, Stylelint (`stylelint/transition-no-layout.js`) |
 | No `.menu` or `.group` box around a list: a list is a `RowList` on the background | Stylelint (`selector-class-pattern`), `test/code-rules.ts` |
