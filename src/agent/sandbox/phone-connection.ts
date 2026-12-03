@@ -4,10 +4,10 @@ import { Connection, RemoteError, type RemoteInfo, type Reply, type RequestOptio
 import wire from "../../../host/protocol.json" with { type: "json" };
 import { check } from "../../parse.ts";
 import { lost } from "../../computer/commands.ts";
-import { messageOf } from "pi-mobile-base/promise";
+import { messageOf, orLogged } from "pi-mobile-base/promise";
 import { registerProgram } from "../../shims/node-child-process.ts";
 import { type Daemon, type DaemonEffect, type DaemonEvent, type DaemonStream, daemonStep, lineOf, read, type Reader } from "./daemon-state.ts";
-import type { Link } from "../../computer/resumable-link.ts";
+import type { Link, LinkEnd, LinkFailure } from "../../computer/resumable-link.ts";
 import { type Cancel, every } from "pi-mobile-base/time";
 
 type Json = Record<string, unknown>;
@@ -18,18 +18,22 @@ export type ConnectionStatus =
 	| { kind: "connected"; session: number }
 	| { kind: "reattaching"; session: number; since: number }
 	| { kind: "offline"; session: number; since: number }
-	| { kind: "lost"; reason: string; at: number }
+	| { kind: "expired"; at: number }
+	| { kind: "checking" }
+	| { kind: "lost"; reason: LinkEnd; at: number }
 	| { kind: "closed" };
 
 interface StreamHandlers {
 	onData(data: Uint8Array): void;
-	onClose(reason?: string): void;
+	onClose(failure: LinkFailure): void;
 	onLink(link: Link): void;
 }
 
 export type OpenDaemon = (token: string, handlers: StreamHandlers) => Promise<DaemonStream>;
 
-type PhoneOptions = { open: OpenDaemon; onLog: (text: string) => void; onStatus: (status: ConnectionStatus) => void };
+type Recovery = { allowed: () => Promise<boolean>; onChange: (listener: () => void) => () => void };
+type PhoneOptions = { open: OpenDaemon; onLog: (text: string) => void; onStatus: (status: ConnectionStatus) => void; recovery?: Recovery };
+type Report = (status: ConnectionStatus, detail?: string) => void;
 
 const Hello = Type.Object({
 	protocol: Type.Literal(1),
@@ -87,7 +91,7 @@ class DaemonProcess extends Events {
 	readonly stderr = new TextStream();
 	readonly #session: number;
 	readonly #marker: Buffer;
-	readonly #report: (status: ConnectionStatus) => void;
+	readonly #report: Report;
 	#daemon: Daemon = { kind: "opening", queued: [] };
 	#reader: Reader = { kind: "greeting", pending: Buffer.alloc(0) };
 	#pings: Cancel | undefined;
@@ -97,31 +101,31 @@ class DaemonProcess extends Events {
 		on: () => undefined,
 	};
 
-	constructor(token: string, session: number, open: OpenDaemon, report: (status: ConnectionStatus) => void) {
+	constructor(token: string, session: number, open: OpenDaemon, report: Report) {
 		super();
 		this.#session = session;
 		this.#marker = Buffer.from(`PI-ENV ${token}\n`, "utf8");
 		this.#report = report;
 		report({ kind: "connecting" });
-		open(token, { onData: (data) => this.#onData(data), onClose: (reason) => this.end(reason ?? "the computer closed the connection"), onLink: (link) => this.#dispatch({ kind: "link", link, now: Date.now() }) }).then(
+		open(token, { onData: (data) => this.#onData(data), onClose: (failure) => this.end(failure), onLink: (link) => this.#dispatch({ kind: "link", link, now: Date.now() }) }).then(
 			(stream) => this.#dispatch({ kind: "opened", stream }),
-			(error: unknown) => this.#dispatch({ kind: "failed", reason: messageOf(error) }),
+			(error: unknown) => this.#dispatch({ kind: "failed", reason: messageOf(error) }, "unreachable"),
 		);
 	}
 
 	kill(): void {
-		this.end("the phone closed the connection");
+		this.end({ kind: "disconnected", message: "the phone closed the connection" });
 	}
 
-	end(reason: string): void {
-		this.#dispatch({ kind: "end", reason });
+	end(failure: LinkFailure): void {
+		this.#dispatch({ kind: "end", reason: failure.message }, failure.kind);
 	}
 
-	#dispatch(event: DaemonEvent): void {
+	#dispatch(event: DaemonEvent, reason: LinkEnd = "disconnected"): void {
 		const { state, effects } = daemonStep(this.#daemon, event);
 		this.#daemon = state;
 		this.#pace();
-		for (const effect of effects) this.#run(effect);
+		for (const effect of effects) this.#run(effect, reason);
 	}
 
 	#pace(): void {
@@ -133,7 +137,7 @@ class DaemonProcess extends Events {
 		this.#pings ??= every(PING_EVERY_MS, () => this.#reader.kind === "framed" && this.stdout.emit("data", DAEMON_PING));
 	}
 
-	#run(effect: DaemonEffect): void {
+	#run(effect: DaemonEffect, reason: LinkEnd): void {
 		switch (effect.kind) {
 			case "send":
 				for (const data of effect.data) effect.stream.send(data);
@@ -148,7 +152,7 @@ class DaemonProcess extends Events {
 				// why: pi-env fails a start that has not seen hello only on close, as Node emits it after exit; without it the start waits out the 30 s silence limit.
 				this.emit("close", null);
 				this.stderr.emit("data", effect.reason);
-				return this.#report({ kind: "lost", reason: effect.reason, at: Date.now() });
+				return this.#report({ kind: "lost", reason, at: Date.now() }, effect.reason);
 			case "status":
 				return this.#report(this.#status());
 		}
@@ -184,8 +188,12 @@ class Transport {
 		return this.#registration.program;
 	}
 
-	report(status: ConnectionStatus): void {
-		if (status.kind === "lost") this.lastLoss = status.reason;
+	get session(): number {
+		return this.#sessions;
+	}
+
+	report(status: ConnectionStatus, detail?: string): void {
+		if (status.kind === "lost") this.lastLoss = detail ?? "";
 		this.#options.onStatus(status);
 	}
 
@@ -194,18 +202,68 @@ class Transport {
 	}
 
 	#spawn(args: readonly string[]): DaemonProcess {
-		this.child = new DaemonProcess(args[args.indexOf("--token") + 1] ?? "", ++this.#sessions, this.#options.open, (status) => this.report(status));
+		this.child = new DaemonProcess(args[args.indexOf("--token") + 1] ?? "", ++this.#sessions, this.#options.open, (status, detail) => this.report(status, detail));
 		return this.child;
 	}
 }
 
 export class PhoneConnection extends Connection {
 	readonly #transport: Transport;
+	readonly #options: PhoneOptions;
+	#status: ConnectionStatus = { kind: "idle" };
+	#unwatch: (() => void) | undefined;
 
 	constructor(options: PhoneOptions) {
-		const transport = new Transport(options);
+		const transport = new Transport({ ...options, onStatus: (status) => this.#receive(status) });
 		super({ command: [transport.program], onLog: options.onLog });
 		this.#transport = transport;
+		this.#options = options;
+	}
+
+	get status(): ConnectionStatus {
+		return this.#status;
+	}
+
+	check(): void {
+		const past = this.#status;
+		const { recovery } = this.#options;
+		if (!recovery || (past.kind !== "lost" && past.kind !== "expired")) return;
+		const checking = { kind: "checking" } as const;
+		this.#publish(checking);
+		void orLogged(recovery.allowed(), "host.check_permission_failed", false).then(async (allowed) => {
+			if (this.#status !== checking) return;
+			if (!allowed) return this.#publish(past);
+			this.#stopWatching();
+			const ok = await this.info().then(() => true, () => false);
+			if (this.#status !== checking) return;
+			this.#publish(ok ? { kind: "connected", session: this.#transport.session } : { kind: "lost", reason: "unreachable", at: Date.now() });
+		});
+	}
+
+	#receive(status: ConnectionStatus): void {
+		if (this.#status.kind === "closed") return;
+		if (this.#status.kind === "checking") {
+			if (status.kind !== "lost") return;
+		} else if (status.kind === "lost" && status.reason === "session_gone" && this.#options.recovery) {
+			this.#stopWatching();
+			this.#publish({ kind: "expired", at: status.at });
+			this.#unwatch = this.#options.recovery.onChange(() => {
+				if (this.#status.kind === "expired") this.check();
+			});
+			return this.check();
+		}
+		this.#stopWatching();
+		this.#publish(status);
+	}
+
+	#publish(status: ConnectionStatus): void {
+		this.#status = status;
+		this.#options.onStatus(status);
+	}
+
+	#stopWatching(): void {
+		this.#unwatch?.();
+		this.#unwatch = undefined;
 	}
 
 	override async info(): Promise<RemoteInfo> {
@@ -214,7 +272,7 @@ export class PhoneConnection extends Connection {
 		});
 		const hello = check(Hello, info, "pi-env hello");
 		if (hello.ok) return hello.value;
-		this.#transport.child?.end(hello.problem);
+		this.#transport.child?.end({ kind: "protocol", message: hello.problem });
 		throw lost(hello.problem);
 	}
 
@@ -234,9 +292,10 @@ export class PhoneConnection extends Connection {
 	}
 
 	override close(): void {
+		this.#stopWatching();
+		this.#publish({ kind: "closed" });
 		super.close();
 		this.#transport.dispose();
-		this.#transport.report({ kind: "closed" });
 	}
 
 	#explained(error: unknown, sent: boolean): unknown {

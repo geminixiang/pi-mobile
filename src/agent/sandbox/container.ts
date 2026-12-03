@@ -327,8 +327,8 @@ export class ContainerHost {
 					onStderr: (data) => {
 						stderr = (stderr + new TextDecoder().decode(data)).slice(-2000);
 					},
-					onExit: (code) => {
-						handlers.onClose(stderr.trim() || `daemon exited ${code ?? "?"}`);
+					onExit: (code, failure) => {
+						handlers.onClose(failure ?? { kind: "disconnected", message: stderr.trim() || `daemon exited ${code ?? "?"}` });
 					},
 					onLink: handlers.onLink,
 				},

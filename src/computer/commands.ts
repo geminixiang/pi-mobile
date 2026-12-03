@@ -7,7 +7,7 @@ import { decode } from "../parse.ts";
 import { randomHex } from "../encoding.ts";
 import { computerNetwork, type Network } from "../net/network.ts";
 import { hostTraffic } from "../net/traffic.ts";
-import type { Link, RawMessage } from "./resumable-link.ts";
+import type { Link, LinkFailure, RawMessage } from "./resumable-link.ts";
 import { type OpenRaw, RESUME_LIMIT_MS, type ResumableOptions, ResumableSocket } from "./resumable-socket.ts";
 import { type PairedHost, probeHost, type Reach, socketUrl } from "./pairing.ts";
 import { deadline } from "pi-mobile-base/time";
@@ -15,7 +15,7 @@ import { deadline } from "pi-mobile-base/time";
 export interface CommandHandlers {
 	onStdout(data: Uint8Array): void;
 	onStderr?(data: Uint8Array): void;
-	onExit(code: number | undefined): void;
+	onExit(code: number | undefined, failure?: LinkFailure): void;
 	onLink?(link: Link): void;
 }
 
@@ -101,11 +101,11 @@ export class HostCommands implements CommandClient {
 	async exec(command: string, handlers: CommandHandlers, daemonToken?: string): Promise<CommandChannel> {
 		let exited = false;
 		const opened = Promise.withResolvers<ResumableSocket>();
-		const exit = (code: number | undefined) => {
+		const exit = (code: number | undefined, failure?: LinkFailure) => {
 			if (exited) return;
 			exited = true;
 			if (code !== undefined) void opened.promise.then((socket) => socket.close());
-			handlers.onExit(code);
+			handlers.onExit(code, failure);
 		};
 		const session = daemonToken ?? randomHex(16);
 		const resumable = await holdSocket(this.#host, this.#host.name, "/exec", { command, session, ...(daemonToken ? { heartbeat: wire.heartbeat } : {}) }, session, this.#dial, {
@@ -119,7 +119,7 @@ export class HostCommands implements CommandClient {
 				if (bytes[0] === wire.stdout) handlers.onStdout(bytes.subarray(1));
 				else if (bytes[0] === wire.stderr) handlers.onStderr?.(bytes.subarray(1));
 			},
-			onClose: () => exit(undefined),
+			onClose: (failure) => exit(undefined, failure),
 			...(handlers.onLink ? { onLink: handlers.onLink } : {}),
 		});
 		opened.resolve(resumable);

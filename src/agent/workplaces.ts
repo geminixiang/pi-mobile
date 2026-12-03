@@ -88,6 +88,11 @@ export class Workplaces {
 		return { kind: "computer", folder, computer: entry.computer, host: entry.host, sandbox, root: sandbox.root(folder), env: () => sandbox.env(folder) };
 	}
 
+	check(id: string): void {
+		const place = this.at(id);
+		if (place?.kind === "computer") place.sandbox.check();
+	}
+
 	get network(): FolderNetwork {
 		return this.#settings.githubToken ? { githubToken: this.#settings.githubToken } : {};
 	}

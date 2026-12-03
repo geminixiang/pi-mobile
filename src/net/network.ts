@@ -31,6 +31,12 @@ export function isConnectionLost(error: string | undefined): boolean {
 	return error?.startsWith(CONNECTION_LOST) ?? false;
 }
 
+export async function onlineNow(): Promise<boolean> {
+	if (native.implements(System.network)) return (await System.network()).online;
+	if (Capacitor.isPluginAvailable("Network")) return (await NetworkPlugin.getStatus()).connected;
+	return typeof navigator === "undefined" || navigator.onLine !== false;
+}
+
 function watchDevice(): Network {
 	const listeners = new Set<() => void>();
 	let connected = typeof navigator === "undefined" || navigator.onLine !== false;
@@ -43,11 +49,10 @@ function watchDevice(): Network {
 		log.info("network.change", { online: now });
 		changed();
 	};
-	const read = native.implements(System.network) ? () => System.network() : () => NetworkPlugin.getStatus().then((status) => ({ online: status.connected }));
 	const plugin = Capacitor.isPluginAvailable("Network");
 	const refresh = (browser: boolean) => {
 		if (!plugin) return update(browser);
-		void orLogged(read().then((status) => update(status.online)), "network.status_failed", undefined);
+		void orLogged(onlineNow().then(update), "network.status_failed", undefined);
 	};
 	if (plugin) {
 		refresh(connected);

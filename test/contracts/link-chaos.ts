@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Link, RawMessage } from "../../src/computer/resumable-link.ts";
+import { type Link, linkFailure, type RawMessage } from "../../src/computer/resumable-link.ts";
 import { RESUME_LIMIT_MS, type RawSocket, ResumableSocket } from "../../src/computer/resumable-socket.ts";
 import { type ConnectionStatus, type OpenDaemon, PhoneConnection } from "../../src/agent/sandbox/phone-connection.ts";
 import { sleep } from "pi-mobile-base/time";
@@ -119,8 +119,8 @@ async function chaos(seed: number, steps: number) {
 		open: machine.open,
 		what: "computer",
 		onMessage: (data) => phoneGot.push(typeof data === "string" ? data : "binary"),
-		onClose: (reason) => {
-			closedWith = reason;
+		onClose: (failure) => {
+			closedWith = failure.message;
 		},
 		onLink: (link) => links.push(link),
 		network: machine.network,
@@ -292,6 +292,8 @@ async function daemonChaos(seed: number) {
 	handlers?.onLink("up");
 	answerAll();
 	const answers = await Promise.all(replies);
+	handlers?.onClose(linkFailure("fixture disconnected"));
+	flap();
 	connection.close();
 	for (const [index, status] of statuses.entries()) if (status.kind === "connected") connected.push(index);
 	const greetedAt = events.indexOf("greet");

@@ -1,7 +1,7 @@
 import { log } from "pi-mobile-base/log";
 import type { Network } from "../net/network.ts";
 import { bytesOf, type Traffic } from "../net/traffic.ts";
-import { type Effect, type Link, type LinkEvent, type LinkState, linkOf, NORMAL_CLOSURE, type RawMessage, step } from "./resumable-link.ts";
+import { type Effect, type Link, type LinkEvent, type LinkState, type LinkFailure, linkFailure, linkOf, NORMAL_CLOSURE, type RawMessage, step } from "./resumable-link.ts";
 import { after, type Cancel, deadline, every } from "pi-mobile-base/time";
 
 export type RawSocket = { send(data: Uint8Array<ArrayBuffer> | string): void; close(code?: number): void };
@@ -14,7 +14,7 @@ export interface ResumableOptions {
 	open: OpenRaw;
 	what: string;
 	onMessage: (data: RawMessage) => void;
-	onClose: (reason: string | undefined) => void;
+	onClose: (failure: LinkFailure) => void;
 	onLink?: (link: Link) => void;
 	network: Network;
 	traffic: Traffic;
@@ -156,8 +156,11 @@ export class ResumableSocket {
 				return this.#trace("dropped", { received: this.#received, sent: this.#sent.end });
 			case "gave_up":
 				return this.#trace("gave_up", { attempts: effect.attempts });
-			case "final":
-				return this.#options.onClose(effect.reason);
+			case "final": {
+				const failure = linkFailure(effect.reason);
+				this.#trace("ended", { outcome: failure.kind });
+				return this.#options.onClose(failure);
+			}
 		}
 	}
 

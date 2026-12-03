@@ -73,8 +73,8 @@ async function connect(opener: { open: OpenRaw }, network = fakeNetwork(), resum
 		open: opener.open,
 		what: "computer",
 		onMessage: (data) => received.push(data),
-		onClose: (reason) => {
-			closedWith = reason;
+		onClose: (failure) => {
+			closedWith = failure.message;
 		},
 		onLink: (link) => links.push(link),
 		network,
@@ -299,6 +299,31 @@ export const checks: Check[] = [
 				other.close();
 			}
 			await ended.promise;
+		},
+	],
+	[
+		"a refused reattach logs the named final outcome with the dial's diagnostic ID",
+		async () => {
+			const opener = fakeOpener();
+			const network = fakeNetwork();
+			const ended = Promise.withResolvers<string>();
+			const socket = await holdSocket({ address: "100.64.0.10", key: "fixture" }, "fixture", "/env", { token: "fixture" }, "fixture", { open: opener.open, network }, {
+				onMessage: () => undefined,
+				onClose: (failure) => ended.resolve(failure.kind),
+			});
+			try {
+				const initial = await opened(opener, 0);
+				initial.drop();
+				network.set(true);
+				const attach = await opened(opener, 1);
+				await sleep(0);
+				attach.drop("no such session");
+				assert.equal(await ended.promise, "session_gone");
+				const link = attach.url.searchParams.get(wire.linkParam);
+				assert.deepEqual(logged.filter(({ event, fields }) => event === "host.resume" && fields.link === link).at(-1)?.fields, { link, state: "ended", outcome: "session_gone" });
+			} finally {
+				socket.close();
+			}
 		},
 	],
 	[

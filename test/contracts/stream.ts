@@ -1,4 +1,4 @@
-import type { Link } from "../../src/computer/resumable-link.ts";
+import { type Link, linkFailure } from "../../src/computer/resumable-link.ts";
 import assert from "node:assert/strict";
 import { RemoteError } from "@earendil-works/pi-env";
 import { type ConnectionStatus, PhoneConnection } from "../../src/agent/sandbox/phone-connection.ts";
@@ -23,7 +23,7 @@ function reply(id: number, json: Record<string, unknown>): Uint8Array<ArrayBuffe
 
 type Daemon = { connection: PhoneConnection; sent: string[]; drop: (reason: string) => void; link: (state: Link) => void; answer: (id: number, json: Record<string, unknown>) => void; statuses: ConnectionStatus[] };
 
-function daemonAnswering(hello: Record<string, unknown>): Daemon {
+function daemonAnswering(hello: Record<string, unknown>, recovery?: { allowed: () => Promise<boolean>; onChange: (listener: () => void) => () => void }, canOpen = () => true): Daemon {
 	const sent: string[] = [];
 	const statuses: ConnectionStatus[] = [];
 	let drop: (reason: string) => void = () => undefined;
@@ -31,7 +31,8 @@ function daemonAnswering(hello: Record<string, unknown>): Daemon {
 	let answer: (id: number, json: Record<string, unknown>) => void = () => undefined;
 	const connection = new PhoneConnection({
 		open: async (token, handlers) => {
-			drop = (reason) => handlers.onClose(reason);
+			if (!canOpen()) throw new Error("fixture host unreachable");
+			drop = (reason) => handlers.onClose(linkFailure(reason));
 			link = (state) => handlers.onLink?.(state);
 			answer = (id, json) => handlers.onData(reply(id, json));
 			let greeted = false;
@@ -51,6 +52,7 @@ function daemonAnswering(hello: Record<string, unknown>): Daemon {
 		},
 		onLog: () => undefined,
 		onStatus: (status) => statuses.push(status),
+		...(recovery ? { recovery } : {}),
 	});
 	return { connection, sent, drop: (reason) => drop(reason), link: (state: Link) => link(state), answer: (id, json) => answer(id, json), statuses };
 }
@@ -74,6 +76,66 @@ const fullHello = {
 
 export const checks: Check[] = [
 	[
+		"an expired daemon gets one fresh hello while active, without repeating the interrupted operation",
+		async () => {
+			const { connection, drop, sent, statuses } = daemonAnswering(fullHello, { allowed: async () => true, onChange: () => () => undefined });
+			try {
+				await connection.info();
+				const lost = assert.rejects(connection.request("exec", {}), /outcome is unknown/);
+				await settle();
+				drop("no such session");
+				await lost;
+				await settle();
+				assert.deepEqual(statuses.at(-1), { kind: "connected", session: 2 });
+				assert.deepEqual(sent.map((op) => op.split(":")[0]), ["hello", "exec", "hello"]);
+			} finally {
+				connection.close();
+			}
+		},
+	],
+	[
+		"an idle expired daemon does not dial; activity gets one check and opening the panel can retry a real failure",
+		async () => {
+			let active = false;
+			let reachable = true;
+			let opens = 0;
+			const wakes = new Set<() => void>();
+			const recovery = {
+				allowed: async () => active,
+				onChange: (wake: () => void) => {
+					wakes.add(wake);
+					return () => void wakes.delete(wake);
+				},
+			};
+			const { connection, drop, statuses } = daemonAnswering(fullHello, recovery, () => { opens++; return reachable; });
+			try {
+				await connection.info();
+				drop("no such session");
+				await settle();
+				assert.equal(statuses.at(-1)?.kind, "expired");
+				assert.equal(opens, 1);
+				reachable = false;
+				active = true;
+				for (const wake of wakes) { wake(); wake(); }
+				assert.deepEqual(statuses.at(-1), { kind: "checking" });
+				await settle();
+				const failed = statuses.at(-1);
+				assert(failed?.kind === "lost" && failed.reason === "unreachable");
+				assert.equal(opens, 2);
+				assert.equal(wakes.size, 0);
+				reachable = true;
+				connection.check();
+				connection.check();
+				assert.deepEqual(statuses.at(-1), { kind: "checking" });
+				await settle();
+				assert.deepEqual(statuses.at(-1), { kind: "connected", session: 3 });
+				assert.equal(opens, 3);
+			} finally {
+				connection.close();
+			}
+		},
+	],
+	[
 		"the daemon's error output reaches the phone without its colour codes, as Node would strip them",
 		async () => {
 			assert.equal(stripVTControlCharacters("\u001b[31mpermission denied\u001b[0m\n"), "permission denied\n");
@@ -89,7 +151,7 @@ export const checks: Check[] = [
 			try {
 				await assert.rejects(connection.info(), (error: unknown) => error instanceof RemoteError && error.fields.lost === true && /hello.*home/.test(error.message));
 				const last = statuses.at(-1);
-				assert(last?.kind === "lost" && /hello.*home/.test(last.reason), JSON.stringify(last));
+				assert(last?.kind === "lost" && last.reason === "protocol", JSON.stringify(last));
 			} finally {
 				connection.close();
 			}
@@ -110,7 +172,7 @@ export const checks: Check[] = [
 				await assert.rejects(connection.info(), (error: unknown) => lostError(error) && error.message.includes("連不到 mac"));
 				const last = statuses.at(-1);
 				assert(last?.kind === "lost");
-				assert.equal(last.reason, "連不到 mac（mac.example）");
+				assert.equal(last.reason, "unreachable");
 			} finally {
 				connection.close();
 			}
@@ -121,7 +183,7 @@ export const checks: Check[] = [
 		async () => {
 			const connection = new PhoneConnection({
 				open: async (_token, handlers) => ({
-					send: () => queueMicrotask(() => handlers.onClose("pi-env: exec format error")),
+					send: () => queueMicrotask(() => handlers.onClose(linkFailure("pi-env: exec format error"))),
 					close: () => undefined,
 				}),
 				onLog: () => undefined,
@@ -148,7 +210,7 @@ export const checks: Check[] = [
 			const connection = new PhoneConnection({
 				open: async (token, handlers) => {
 					opened.push(token);
-					drops.push((reason) => handlers.onClose(reason));
+					drops.push((reason) => handlers.onClose(linkFailure(reason)));
 					let greeted = false;
 					return {
 						send: (data) => {
@@ -222,7 +284,7 @@ export const checks: Check[] = [
 				drop("socket dropped");
 				const last = statuses.at(-1);
 				assert(last?.kind === "lost");
-				assert.equal(last.reason, "socket dropped");
+				assert.equal(last.reason, "disconnected");
 			} finally {
 				connection.close();
 			}

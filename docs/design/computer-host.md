@@ -78,7 +78,7 @@
 - `HostSandbox` 有兩種模式：
   - **直接**：每次 app 執行時第一次連線，先 `/info`，沒有對應的 daemon 就 `PUT` 上去，再開 `/env` 的 WebSocket，接到 pi-env 的 `Connection`（`PhoneConnection`）上。工作目錄是家目錄，提示是 `directDescription`。刪 Bot 不會刪電腦上的任何檔案。
   - **容器**：`ContainerHost`（`container.ts`）透過 `/exec` 驅動容器引擎，跟以前透過 SSH 時一樣：所有 Bot 共用 `pim-main`，各自在 `/workspace/<Bot 資料夾>`；egress proxy 的 `bridge.py` 也跑在一條 `/exec` 上，向手機要 token。
-- Bot 面板的「電腦」區塊顯示這台電腦的連線狀態（連線中、已連線、幾點幾分連線中斷：原因），由 `PhoneConnection` 的傳輸層事件導出，不輪詢；它說的是上一條連線的事，不代表下一個指令一定成功或失敗。
+- Bot 面板的「電腦」區塊顯示這台電腦的連線狀態（連線中、已連線、幾點幾分連線中斷：原因），由 `PhoneConnection` 的傳輸層事件導出，不輪詢；保留的 session 到期不等於電腦失聯。手機有網路，且 pi 在前景或有對話正在執行時，先用新 daemon 的 `hello` 確認一次，不重送已送出的命令。打開連線圖或對話時，舊的斷線也會重新確認：查證時顯示「確認中」，只有新連線失敗才顯示繁中原因與「重試」。
 - 指令送到電腦之後連線才斷，工具回的錯誤會寫明「the request had been sent, so its outcome is unknown: check before retrying」；還沒送出就斷的寫「before the request was sent」。模型據此決定要不要重跑有副作用的指令（push、開 PR）。
 - `Workplaces` 裡的 key 是 `<電腦 id>:direct` 或 `<電腦 id>:container`；`settings.computer` 是沒有自己選的 Bot 用的預設，空的就是手機。
 

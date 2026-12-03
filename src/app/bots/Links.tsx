@@ -2,6 +2,7 @@ import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { Workplace } from "../../agent/workplaces.ts";
 import type { ConnectionStatus } from "../../agent/sandbox/phone-connection.ts";
 import type { Sandbox } from "../../agent/sandbox/sandbox.ts";
+import type { LinkEnd } from "../../computer/resumable-link.ts";
 import { deviceNetwork } from "../../net/network.ts";
 import { modelReach, type ReachState } from "../../net/reach.ts";
 import { hostTraffic, modelTraffic, type Rates, STILL, type Traffic } from "../../net/traffic.ts";
@@ -82,12 +83,12 @@ function useRates(traffic: Traffic | undefined): Rates {
 	return useSyncExternalStore(traffic?.onChange ?? unwatched, () => traffic?.rates() ?? STILL);
 }
 
-type Line = "up" | "idle" | "down";
-
+type Line = "up" | "idle" | "down" | "checking";
 function hostLine(status: ConnectionStatus | undefined): Line {
 	switch (status?.kind) {
 		case "connected":
 			return "up";
+		case "checking": return "checking";
 		case "reattaching":
 		case "offline":
 		case "lost":
@@ -97,10 +98,15 @@ function hostLine(status: ConnectionStatus | undefined): Line {
 	}
 }
 
+const HOST_LOSS: Record<LinkEnd, string> = {
+	session_gone: "電腦已結束上一次的連線", behind: "上一次的連線資料已過期", unpaired: "電腦已解除配對",
+	unreachable: "連不上電腦", protocol: "電腦回應格式不符", disconnected: "電腦連線已中斷",
+};
+
 type Row =
-	| { kind: "offline" }
+	| { kind: "offline" | "host-checking" }
 	| { kind: "model-down"; since: number }
-	| { kind: "host-lost"; at: number }
+	| { kind: "host-lost"; at: number; reason: LinkEnd }
 	| { kind: "host-waiting"; since: number; offline: boolean }
 	| { kind: "back" }
 	| { kind: "busy" }
@@ -108,9 +114,10 @@ type Row =
 
 function rowOf(online: boolean, reach: ReachState, host: ConnectionStatus | undefined, back: Outage | undefined, busy: boolean): Row {
 	if (!online) return { kind: "offline" };
+	if (host?.kind === "checking") return { kind: "host-checking" };
+	if (host?.kind === "lost") return { kind: "host-lost", at: host.at, reason: host.reason };
 	if (reach.kind === "down") return { kind: "model-down", since: reach.since };
 	if (back) return { kind: "back" };
-	if (host?.kind === "lost") return { kind: "host-lost", at: host.at };
 	if (host?.kind === "reattaching" || host?.kind === "offline") return { kind: "host-waiting", since: host.since, offline: host.kind === "offline" };
 	return busy ? { kind: "busy" } : { kind: "idle" };
 }
@@ -165,7 +172,7 @@ export function LinksSection({
 	const hostRates = useRates(live && place?.kind === "computer" ? hostTraffic(place.host.address) : undefined);
 	const row = rowOf(online, reach, host, back, busy);
 	const computer: Computer | undefined =
-		place?.kind === "computer" ? { name: place.computer.name, line: hostLine(host), rates: hostRates } : place?.kind === "missing" ? { name: "已移除的電腦", line: "down", rates: STILL } : undefined;
+		place?.kind === "computer" ? { name: place.computer.name, line: host?.kind === "lost" && !online ? "idle" : hostLine(host), rates: hostRates } : place?.kind === "missing" ? { name: "已移除的電腦", line: "down", rates: STILL } : undefined;
 	return (
 		<section className="links" data-model={reach.kind === "down" ? "down" : back ? "back" : "up"} data-busy={busy || undefined} data-live={live || undefined}>
 			<div className="links-label">
@@ -175,7 +182,6 @@ export function LinksSection({
 			</div>
 			<div className="links-map">
 				<svg viewBox="0 0 280 112" aria-hidden="true">
-
 					<line className="links-line model" x1="46" y1="48" x2="112" y2="48" />
 					<g className="links-broken model">
 						<line x1="46" y1="48" x2="70" y2="48" />
@@ -226,8 +232,8 @@ export function LinksSection({
 				<button type="button" className="links-tap pi" onClick={() => onOpen("phone")} aria-label="這支手機" />
 				{computer ? <button type="button" className="links-tap computer" onClick={() => onOpen("computer")} aria-label={`電腦：${computer.name}`} /> : null}
 			</div>
-			<StatusRow key={row.kind} row={row} onRetry={() => modelReach(provider).check()} />
-			{host?.kind === "lost" ? <span className="note error">{host.reason}</span> : null}
+			<StatusRow key={row.kind} row={row} onRetry={() => row.kind === "host-lost" && place?.kind === "computer" ? place.sandbox.check() : modelReach(provider).check()} />
+			{row.kind === "host-lost" ? <span className="note error">{HOST_LOSS[row.reason]}</span> : null}
 			{children}
 		</section>
 	);
@@ -236,14 +242,14 @@ export function LinksSection({
 function ComputerLink({ computer }: { computer: Computer }) {
 	const { up, down } = computer.rates;
 	return (
-		<g className="links-host" data-line={computer.line}>
+		<g className="links-host" data-line={computer.line === "checking" ? "idle" : computer.line}>
 			<line className="links-line host-up" x1="168" y1="44" x2="234" y2="44" />
 			<line className="links-line host-down" x1="168" y1="52" x2="234" y2="52" />
-			<g className="links-broken host">
+			{computer.line !== "checking" && <g className="links-broken host">
 				<line x1="168" y1="48" x2="192" y2="48" />
 				<line x1="210" y1="48" x2="234" y2="48" />
 				<path d="M199 42l-3 12M206 42l-3 12" />
-			</g>
+			</g>}
 			<g className="links-flow right sent" data-on={up > 0 || undefined}>
 				<rect x="170" y="42" width="8" height="4" rx="2" />
 				<rect x="170" y="42" width="8" height="4" rx="2" />
@@ -301,12 +307,15 @@ function StatusRow({ row, onRetry }: { row: Row; onRetry: () => void }) {
 					沒有網路
 				</div>
 			);
+		case "host-checking":
+			return <div className="links-row waiting"><i className="links-dot" />確認中</div>;
 		case "model-down":
+		case "host-lost":
 			return (
 				<div className="links-row down">
-					<i className="links-dot radar" />
-					<b>{CLOCK.format(row.since)}</b>
-					<small>起 · 偵測中</small>
+					<i className={row.kind === "model-down" ? "links-dot radar" : "links-dot"} />
+					<b>{CLOCK.format(row.kind === "model-down" ? row.since : row.at)}</b>
+					<small>{row.kind === "model-down" ? "起 · 偵測中" : "電腦斷線"}</small>
 					<button type="button" className="links-retry" onClick={onRetry}>
 						<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M20 12a8 8 0 1 1-2.3-5.7" />
@@ -314,14 +323,6 @@ function StatusRow({ row, onRetry }: { row: Row; onRetry: () => void }) {
 						</svg>
 						重試
 					</button>
-				</div>
-			);
-		case "host-lost":
-			return (
-				<div className="links-row down">
-					<i className="links-dot" />
-					<b>{CLOCK.format(row.at)}</b>
-					<small>電腦斷線</small>
 				</div>
 			);
 		case "host-waiting":
@@ -395,10 +396,9 @@ export function HostRow({ name, mode, sandbox }: { name: string; mode: string; s
 	const status = useHost(sandbox);
 	const since = status?.kind === "lost" ? status.at : status?.kind === "reattaching" || status?.kind === "offline" ? status.since : undefined;
 	return (
-		<>
-			<LinkRow icon={<Monitor size={20} strokeWidth={1.6} />} name={`${name} · ${mode}`} status={hostLine(status)} since={since} />
-			{status?.kind === "lost" ? <span className="note error">{status.reason}</span> : null}
-		</>
+		<LinkRow icon={<Monitor size={20} strokeWidth={1.6} />} name={`${name} · ${mode}`} status={hostLine(status)} since={since} said={status?.kind === "checking" ? "確認中" : status?.kind === "lost" ? HOST_LOSS[status.reason] : undefined}>
+			{status?.kind === "lost" ? <button type="button" className="link-verb" onClick={() => sandbox.check()}>重試</button> : null}
+		</LinkRow>
 	);
 }
 

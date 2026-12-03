@@ -19,6 +19,7 @@ const unused = () => Promise.reject(new Error("not in the interface check"));
 const sandbox: Sandbox = {
 	direct: false,
 	status: { kind: "idle" },
+	check: () => undefined,
 	subscribe: () => () => undefined,
 	root: (folder) => folder,
 	env: unused,

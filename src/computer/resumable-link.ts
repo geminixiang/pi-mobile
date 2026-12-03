@@ -4,6 +4,17 @@ import { MINUTE } from "pi-mobile-base/time";
 
 export type RawMessage = ArrayBuffer | string;
 export type Link = "up" | "reattaching" | "offline";
+export type LinkEnd = "session_gone" | "behind" | "unpaired" | "unreachable" | "protocol" | "disconnected";
+export type LinkFailure = { kind: LinkEnd; message: string };
+
+export function linkFailure(message: string): LinkFailure {
+	switch (message) {
+		case "no such session": return { kind: "session_gone", message };
+		case "too far behind to resume": return { kind: "behind", message };
+		case "this phone is no longer paired with this computer": return { kind: "unpaired", message };
+		default: return { kind: "disconnected", message };
+	}
+}
 
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
 // why: the computer ends a held session only on a normal closure (1000); a closure without a code, like the reattach after a quiet link, keeps it held.

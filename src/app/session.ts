@@ -106,7 +106,10 @@ export function dismissNotices(ids: readonly number[]): void {
 }
 
 export function show(overlay: Overlay): void {
-	if (overlay !== session().overlay) set({ overlay });
+	const { overlay: current, runtime, controller } = session();
+	if (overlay === current) return;
+	if (overlay === "panel" && controller) runtime?.workplaces.check(String(controller.id));
+	set({ overlay });
 }
 
 export const stopSharing = () => set({ sharing: undefined });
@@ -168,7 +171,7 @@ export async function open(id: ConversationId, { draft, files, shared, focus, ke
 	const { runtime, controller } = session();
 	if (!runtime) return;
 	if (!keepOverlay) show(undefined);
-	if (id === controller?.id && draft === undefined) return;
+	if (id === controller?.id && draft === undefined) return markSeen();
 	controller?.dispose();
 	const next = await runtime.openConversation(id);
 	localStorage.setItem(LAST_BOT_KEY, String(id));
@@ -222,8 +225,11 @@ async function openLast(): Promise<void> {
 }
 
 function markSeen(): void {
-	const id = session().controller?.id;
-	if (id !== undefined && native.implements(Triggers.seen)) void Triggers.seen({ conversation: String(id) });
+	const { controller, runtime } = session();
+	if (!controller) return;
+	const id = String(controller.id);
+	runtime?.workplaces.check(id);
+	if (native.implements(Triggers.seen)) void Triggers.seen({ conversation: id });
 }
 
 async function start(next: Settings): Promise<void> {

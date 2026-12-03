@@ -15,6 +15,7 @@ import { sharedUntilFailure } from "pi-mobile-base/promise";
 export interface Sandbox {
 	readonly direct: boolean;
 	readonly status: ConnectionStatus;
+	check(): void;
 	subscribe(listener: (status: ConnectionStatus) => void): () => void;
 	root(folder: string): string;
 	env(folder: string): Promise<ExecutionEnv>;
