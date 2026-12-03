@@ -15,7 +15,7 @@ export type Budget = { readonly unreachableMs: number; readonly onlineSince: num
 export type LinkState<S> =
 	| { readonly kind: "opening"; readonly heardAt: number }
 	| { readonly kind: "up"; readonly socket: S; readonly heardAt: number }
-	| { readonly kind: "dialing"; readonly attempt: number; readonly budget: Budget }
+	| { readonly kind: "dialing"; readonly id: symbol; readonly attempt: number; readonly budget: Budget; readonly retryOnFailure: boolean }
 	| { readonly kind: "resuming"; readonly attempt: number; readonly budget: Budget; readonly socket: S; readonly heardAt: number }
 	| { readonly kind: "waiting"; readonly attempt: number; readonly budget: Budget; readonly delay: number }
 	| { readonly kind: "offline"; readonly attempt: number; readonly budget: Budget }
@@ -89,12 +89,17 @@ export function step<S>(state: LinkState<S>, event: LinkEvent<S>, world: World, 
 		case "retry":
 			return state.kind === "waiting" ? attach(state, state.attempt, world, rules) : same;
 		case "network":
-			return state.kind === "waiting" || state.kind === "offline" ? attach(state, 0, world, rules) : same;
+			if (state.kind === "waiting" || state.kind === "offline") return attach(state, 0, world, rules);
+			if (state.kind !== "dialing" && state.kind !== "resuming") return same;
+			return { state: { ...state, budget: spend(state.budget, world).budget, ...(state.kind === "dialing" ? { retryOnFailure: world.online } : {}) }, effects: [] };
 		case "dialed":
-			if (state !== event.from) return { state, effects: [{ kind: "close", socket: event.socket, code: NORMAL_CLOSURE }] };
-			return { state: { kind: "resuming", attempt: event.from.attempt, budget: event.from.budget, socket: event.socket, heardAt: world.now }, effects: [] };
-		case "unreachable":
-			return state === event.from ? dropped(event.from, world) : same;
+			if (state.kind !== "dialing" || state.id !== event.from.id) return { state, effects: [{ kind: "close", socket: event.socket, code: NORMAL_CLOSURE }] };
+			return { state: { kind: "resuming", attempt: state.attempt, budget: state.budget, socket: event.socket, heardAt: world.now }, effects: [] };
+		case "unreachable": {
+			if (state.kind !== "dialing" || state.id !== event.from.id) return same;
+			const down = dropped<S>(state, world);
+			return state.retryOnFailure && down.state.kind === "waiting" ? attach(down.state, 0, world, rules) : down;
+		}
 		case "close":
 			return closed(state);
 	}
@@ -125,7 +130,7 @@ function attach<S>(state: Away<S>, attempt: number, world: World, rules: Rules):
 	if (unreachableMs > rules.resumeLimitMs) {
 		return withFirst({ kind: "gave_up", attempts: attempt }, final(state, `could not reach ${rules.what} for ${rules.resumeLimitMs / MINUTE} minutes while this phone was online`));
 	}
-	const dialing: Dialing<S> = { kind: "dialing", attempt: attempt + 1, budget };
+	const dialing: Dialing<S> = { kind: "dialing", id: Symbol(), attempt: attempt + 1, budget, retryOnFailure: false };
 	return { state: dialing, effects: [{ kind: "dial", from: dialing }] };
 }
 

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { createServer, type Socket } from "node:net";
 import type { Link, RawMessage } from "../../src/computer/resumable-link.ts";
 import { type OpenRaw, RESUME_LIMIT_MS, type RawSocket, ResumableSocket } from "../../src/computer/resumable-socket.ts";
-import { deviceDial } from "../../src/computer/commands.ts";
-import type { Check } from "./setup.ts";
+import { deviceDial, holdSocket } from "../../src/computer/commands.ts";
+import { watchLinkNetwork } from "../../src/net/network.ts";
+import type { NetworkChange } from "../../src/plugins/system.ts";
+import { type Check, logged } from "./setup.ts";
 import wire from "../../host/protocol.json" with { type: "json" };
 import { sleep } from "pi-mobile-base/time";
 import { createTraffic } from "../../src/net/traffic.ts";
@@ -13,7 +15,7 @@ type Fake = RawSocket & { url: URL; sent: (string | Uint8Array)[]; deliver(data:
 
 function fakeOpener() {
 	const sockets: Fake[] = [];
-	const open = async (url: URL, _what: string, onMessage: (data: RawMessage) => void, onClose: (reason: string | undefined) => void): Promise<RawSocket> => {
+	const open: OpenRaw = async (url, _what, onMessage, onClose) => {
 		if (url.searchParams.get("fail") === "1") throw new Error("unreachable");
 		const socket: Fake = {
 			url,
@@ -257,6 +259,81 @@ export const checks: Check[] = [
 		},
 	],
 	[
+		"computer links share a native watcher and resume using its notification even if the foreground network stays offline",
+		async () => {
+			const active = Promise.withResolvers<(change: NetworkChange) => void>();
+			const ended = Promise.withResolvers<void>();
+			const fallback = fakeNetwork();
+			fallback.set(false);
+			let subscriptions = 0;
+			const network = watchLinkNetwork(fallback, async (change) => {
+				subscriptions++;
+				active.resolve(change);
+				return async () => ended.resolve();
+			});
+			const opener = fakeOpener();
+			const reach = { address: "100.64.0.10", key: "fixture-pairing-key" };
+			const handlers = { onMessage: () => undefined, onClose: () => undefined };
+			const first = await holdSocket(reach, "fixture", "/env", { token: "fixture-session-token" }, "fixture-session-token", { open: opener.open, network }, handlers);
+			const other = await holdSocket(reach, "fixture", "/env", { token: "other" }, "other", { open: opener.open, network }, handlers);
+			try {
+				const change = await active.promise;
+				assert.equal(subscriptions, 1);
+				other.close();
+				const initial = await opened(opener, 0);
+				const link = initial.url.searchParams.get(wire.linkParam);
+				assert(link && link !== initial.url.searchParams.get("token"));
+				change({ online: false, transport: "none" });
+				initial.drop();
+				change({ online: true, transport: "cellular" });
+				const resumed = await opened(opener, 2);
+				assert.equal(resumed.url.searchParams.get(wire.linkParam), link);
+				await sleep(0);
+				resumed.deliver(JSON.stringify({ received: 0 }));
+				const events = logged.filter(({ event, fields }) => event === "host.resume" && fields.link === link).map(({ fields }) => fields);
+				assert.deepEqual(events.map(({ state }) => state), ["dial", "network", "offline", "dropped", "network", "dial", "attached"]);
+				assert.deepEqual(events.filter(({ state }) => state === "network").map(({ transport }) => transport), ["none", "cellular"]);
+				assert(!JSON.stringify(events).includes("fixture-"), "connection log leaked the pairing key or token");
+			} finally {
+				first.close();
+				other.close();
+			}
+			await ended.promise;
+		},
+	],
+	[
+		"an online transport change during an attach retries on the new path as soon as the old dial fails",
+		async () => {
+			const opener = fakeOpener();
+			const network = fakeNetwork();
+			const dialing = Promise.withResolvers<void>();
+			const oldPath = Promise.withResolvers<RawSocket>();
+			const retried = Promise.withResolvers<void>();
+			let attaches = 0;
+			const open: OpenRaw = (url, ...args) => {
+				if (url.searchParams.has("attach")) {
+					if (++attaches === 1) {
+						dialing.resolve();
+						return oldPath.promise;
+					}
+					retried.resolve();
+				}
+				return opener.open(url, ...args);
+			};
+			const { socket } = await connect({ open }, network);
+			try {
+				(await opened(opener, 0)).drop();
+				await dialing.promise;
+				network.set(true);
+				assert.equal(attaches, 1, "a transport event must not start a concurrent dial");
+				oldPath.reject(new Error("old path lost"));
+				assert.equal(await Promise.race([retried.promise.then(() => "reattaching"), sleep(500).then(() => "backoff")]), "reattaching");
+			} finally {
+				socket.close();
+			}
+		},
+	],
+	[
 		"coming back to the foreground reattaches right away instead of waiting out the backoff",
 		async () => {
 			const opener = fakeOpener();
@@ -307,9 +384,9 @@ export const checks: Check[] = [
 			const late = Promise.withResolvers<RawSocket>();
 			const closes: (number | undefined)[] = [];
 			let attaches = 0;
-			const open: OpenRaw = (url, what, onMessage, onClose) => {
+			const open: OpenRaw = (url, ...args) => {
 				if (url.searchParams.has("attach") && attaches++ === 0) return late.promise;
-				return opener.open(url, what, onMessage, onClose);
+				return opener.open(url, ...args);
 			};
 			const { socket, links } = await connect({ open });
 			opener.sockets[0]?.drop();

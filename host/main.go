@@ -97,10 +97,14 @@ func guard(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		device, ok := fromOwner(w, r)
 		if !ok {
+			if r.Method != http.MethodOptions {
+				requestTrace(r).event("refuse", "reason=owner_or_origin")
+			}
 			return
 		}
 		// why: Tailscale vouches for the device, not the app; any app on the phone reaches this port through the VPN.
 		if !pairedWith(stateDir(), r.URL.Query().Get("key")) {
+			requestTrace(r).event("refuse", "reason=not_paired")
 			http.Error(w, "not paired: run `pi-mobile pair` on this computer and enter the code on the phone", http.StatusUnauthorized)
 			log.Printf("refused %s %s from %s: not paired", r.Method, r.URL.Path, device)
 			return
@@ -225,11 +229,13 @@ func (t taggedWriter) Write(data []byte) (int, error) {
 func runCommand(w http.ResponseWriter, r *http.Request) {
 	command := r.URL.Query().Get("command")
 	if command == "" {
+		requestTrace(r).event("refuse", "reason=missing_command")
 		http.Error(w, "command required", http.StatusBadRequest)
 		return
 	}
 	if session := r.URL.Query().Get("session"); session != "" {
 		if !tokenPattern.MatchString(session) {
+			requestTrace(r).event("refuse", "reason=invalid_token")
 			http.Error(w, "bad session token", http.StatusBadRequest)
 			return
 		}
@@ -240,8 +246,10 @@ func runCommand(w http.ResponseWriter, r *http.Request) {
 		serveHeld(w, r, "exec:"+session, func(ctx context.Context) *exec.Cmd { return loginShell(ctx, command) }, heartbeat, true, "the command")
 		return
 	}
+	trace := requestTrace(r)
 	conn, ok := accept(w, r)
 	if !ok {
+		trace.event("refuse", "reason=handshake")
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -258,9 +266,11 @@ func runCommand(w http.ResponseWriter, r *http.Request) {
 	cmd.Stdout = taggedWriter{protocol.Stdout, conn, ctx}
 	cmd.Stderr = taggedWriter{protocol.Stderr, conn, ctx}
 	if err := cmd.Start(); err != nil {
+		trace.event("refuse", "reason=start_failed")
 		conn.Close(websocket.StatusInternalError, "cannot start the command")
 		return
 	}
+	trace.event("start", "")
 	go func() {
 		for {
 			kind, data, err := conn.Read(ctx)
@@ -345,11 +355,13 @@ func putDaemon(w http.ResponseWriter, r *http.Request) {
 func env(w http.ResponseWriter, r *http.Request) {
 	sha, token := r.URL.Query().Get("daemon"), r.URL.Query().Get("token")
 	if !shaPattern.MatchString(sha) || !tokenPattern.MatchString(token) {
+		requestTrace(r).event("refuse", "reason=invalid_daemon_or_token")
 		http.Error(w, "daemon and token required", http.StatusBadRequest)
 		return
 	}
 	daemon := daemonPath(sha)
 	if _, err := os.Stat(daemon); err != nil {
+		requestTrace(r).event("refuse", "reason=missing_daemon")
 		http.Error(w, "no such daemon; PUT it first", http.StatusNotFound)
 		return
 	}
@@ -508,8 +520,8 @@ func serve() {
 	mux.HandleFunc("/unpair", guard(unpairHandler))
 	mux.HandleFunc("/info", guard(info))
 	mux.HandleFunc("/daemon/", guard(putDaemon))
-	mux.HandleFunc("/env", guard(resumable("env:", env)))
-	mux.HandleFunc("/exec", guard(resumable("exec:", runCommand)))
+	mux.HandleFunc("/env", traceLinks(guard(resumable("env:", env))))
+	mux.HandleFunc("/exec", traceLinks(guard(resumable("exec:", runCommand))))
 	mux.HandleFunc("/peers", guard(peers))
 	for {
 		ln := listen()

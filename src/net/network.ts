@@ -4,15 +4,17 @@ import type { Api, AssistantMessageEvent, AssistantMessageEventStream, Model, Pr
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { log } from "pi-mobile-base/log";
 import { native } from "../native.ts";
-import { System } from "../plugins/system.ts";
+import { type NetworkChange, System } from "../plugins/system.ts";
 import { orLogged } from "pi-mobile-base/promise";
 import type { Reach } from "./reach.ts";
 import { bytesOf, type Traffic } from "./traffic.ts";
 import { after, type Cancel, MINUTE } from "pi-mobile-base/time";
 
+type NetworkListener = (change?: NetworkChange) => void;
+
 export interface Network {
 	online(): boolean;
-	onChange(listener: () => void): () => void;
+	onChange(listener: NetworkListener): () => void;
 }
 
 const IDLE_MS = MINUTE;
@@ -74,6 +76,64 @@ export const deviceNetwork: Network = {
 	online: () => (device ??= watchDevice()).online(),
 	onChange: (listener) => (device ??= watchDevice()).onChange(listener),
 };
+
+export function watchLinkNetwork(fallback: Network, watch: (listener: (change: NetworkChange) => void) => Promise<() => Promise<void>>): Network {
+	const listeners = new Set<NetworkListener>();
+	const lease: { latest: NetworkChange | undefined; stop: (() => Promise<void>) | undefined; pending: Promise<void> } = { latest: undefined, stop: undefined, pending: Promise.resolve() };
+	const change = (status?: NetworkChange) => {
+		if (listeners.size === 0) return;
+		lease.latest = status;
+		for (const listener of listeners) listener(status);
+	};
+	const reconcile = () => {
+		lease.pending = orLogged(lease.pending.then(async () => {
+			if (listeners.size === 0) {
+				const release = lease.stop;
+				lease.stop = undefined;
+				lease.latest = undefined;
+				await release?.();
+				return;
+			}
+			if (lease.stop) return;
+			const stop = await orLogged(watch(change), "link.network_watch_failed", undefined);
+			if (stop) {
+				lease.stop = stop;
+				return;
+			}
+			const unsubscribe = fallback.onChange(change);
+			lease.stop = async () => unsubscribe();
+			change();
+		}), "link.network_unwatch_failed", undefined);
+	};
+	return {
+		online: () => lease.latest?.online ?? fallback.online(),
+		onChange: (listener) => {
+			listeners.add(listener);
+			if (listeners.size === 1) reconcile();
+			return () => {
+				listeners.delete(listener);
+				if (listeners.size === 0) reconcile();
+			};
+		},
+	};
+}
+
+export const computerNetwork = native.implements(System.watchNetwork) ? watchLinkNetwork(deviceNetwork, async (changed) => {
+	const listener = await System.addListener("networkChange", changed);
+	try {
+		await System.watchNetwork({ enabled: true });
+	} catch (error) {
+		await listener.remove();
+		throw error;
+	}
+	return async () => {
+		try {
+			await System.watchNetwork({ enabled: false });
+		} finally {
+			await listener.remove();
+		}
+	};
+}) : deviceNetwork;
 
 function untilOnline(network: Network, signal?: AbortSignal): Promise<void> {
 	if (network.online() || signal?.aborted) return Promise.resolve();

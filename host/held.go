@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -43,6 +44,7 @@ type message struct {
 // why: a phone that loses its network sends no FIN, so the computer only learns of the loss from a failed write or an unanswered ping; held sessions keep pi-env alive themselves (heartbeat) instead of relying on the phone's pings reaching it.
 // why: a WebView never sees WebSocket pings, so a link quiet for half a ping interval also gets an alive message, counted like output, before the phone's quiet limit.
 type held struct {
+	trace     linkTrace
 	owner     string
 	stdin     io.WriteCloser
 	heartbeat []byte
@@ -104,11 +106,15 @@ func (h *held) updateExpiryTimer() {
 func (h *held) expire() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.apply(onExpire(h.link, time.Now()))
+	next, effects := onExpire(h.link, time.Now())
+	if len(effects) > 0 {
+		h.trace.event("expire", "reason=window_elapsed")
+	}
+	h.apply(next, effects)
 }
 
 func (h *held) replay(e replay) {
-	log.Printf("The session reattached. There are %d messages to resend.", h.sent.end()-e.have)
+	h.trace.event("attach", fmt.Sprintf("messages=%d", h.sent.end()-e.have))
 	resume, _ := json.Marshal(map[string]int{"received": h.received})
 	if err := writeMessage(e.to.conn, e.to.ctx, message{text: true, data: resume}); err != nil {
 		h.dropped(e.to.conn)
@@ -124,7 +130,7 @@ func (h *held) replay(e replay) {
 
 func (h *held) dropped(conn *websocket.Conn) {
 	if h.attachedTo(conn) {
-		log.Printf("The session detached. The command will be kept for %s.", holdFor)
+		h.trace.event("detach", fmt.Sprintf("hold=%s", holdFor))
 	}
 	h.apply(onDrop(h.link, conn, time.Now().Add(holdFor)))
 }
@@ -181,7 +187,7 @@ func (h *held) deliver(m message) {
 	h.lastSent = time.Now()
 	current, attachedNow := h.link.(attached)
 	if h.sent.bytes > holdBytes && !attachedNow {
-		log.Printf("held session dropped: %d bytes waiting while the phone was away", h.sent.bytes)
+		h.trace.event("expire", "reason=output_limit")
 		h.apply(onKill(h.link, sessionGone))
 		return
 	}
@@ -346,7 +352,7 @@ func (w heldWriter) Write(data []byte) (int, error) {
 
 var errSessionTaken = errors.New(sessionTaken)
 
-func startHeld(id, owner string, cmd *exec.Cmd, cancel context.CancelFunc, heartbeat []byte, tagged bool, conn *websocket.Conn, ctx context.Context) (*held, error) {
+func startHeld(id, owner string, cmd *exec.Cmd, cancel context.CancelFunc, heartbeat []byte, tagged bool, conn *websocket.Conn, ctx context.Context, trace linkTrace) (*held, error) {
 	if heldByOther(id, owner) {
 		return nil, errSessionTaken
 	}
@@ -354,7 +360,7 @@ func startHeld(id, owner string, cmd *exec.Cmd, cancel context.CancelFunc, heart
 	if err != nil {
 		return nil, err
 	}
-	session := &held{owner: owner, stdin: stdin, heartbeat: heartbeat, cancel: cancel, link: attached{conn: conn, ctx: ctx}}
+	session := &held{trace: trace, owner: owner, stdin: stdin, heartbeat: heartbeat, cancel: cancel, link: attached{conn: conn, ctx: ctx}}
 	if tagged {
 		cmd.Stdout = heldWriter{[]byte{protocol.Stdout}, session}
 		cmd.Stderr = heldWriter{[]byte{protocol.Stderr}, session}
@@ -365,6 +371,7 @@ func startHeld(id, owner string, cmd *exec.Cmd, cancel context.CancelFunc, heart
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	trace.event("start", "")
 	holdSession(id, session)
 	if heartbeat != nil {
 		go session.keepAlive()
@@ -392,13 +399,16 @@ func accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, bool) {
 }
 
 func serveHeld(w http.ResponseWriter, r *http.Request, id string, command func(context.Context) *exec.Cmd, heartbeat []byte, tagged bool, what string) {
+	trace := requestTrace(r)
 	conn, ok := accept(w, r)
 	if !ok {
+		trace.event("refuse", "reason=handshake")
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	session, err := startHeld(id, digest(r.URL.Query().Get("key")), command(ctx), cancel, heartbeat, tagged, conn, r.Context())
+	session, err := startHeld(id, digest(r.URL.Query().Get("key")), command(ctx), cancel, heartbeat, tagged, conn, r.Context(), trace)
 	if err != nil {
+		trace.event("refuse", "reason=start_failed")
 		cancel()
 		status := websocket.StatusInternalError
 		if errors.Is(err, errSessionTaken) {
@@ -418,6 +428,7 @@ func resumable(prefix string, start http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if !tokenPattern.MatchString(attach) {
+			requestTrace(r).event("refuse", "reason=invalid_token")
 			http.Error(w, "bad token", http.StatusBadRequest)
 			return
 		}
@@ -426,21 +437,26 @@ func resumable(prefix string, start http.HandlerFunc) http.HandlerFunc {
 }
 
 func attachHeld(w http.ResponseWriter, r *http.Request, id string) {
+	trace := requestTrace(r)
 	have, err := strconv.Atoi(r.URL.Query().Get("received"))
 	if err != nil || have < 0 {
+		trace.event("refuse", "reason=invalid_cursor")
 		http.Error(w, "received count required", http.StatusBadRequest)
 		return
 	}
 	conn, ok := accept(w, r)
 	if !ok {
+		trace.event("refuse", "reason=handshake")
 		return
 	}
 	session := takeSession(id, digest(r.URL.Query().Get("key")))
 	if session == nil {
+		trace.event("refuse", "reason=missing_session")
 		conn.Close(websocket.StatusPolicyViolation, sessionGone)
 		return
 	}
 	if reason, ok := session.attach(conn, r.Context(), have); !ok {
+		trace.event("refuse", fmt.Sprintf("reason=%q", reason))
 		conn.Close(websocket.StatusPolicyViolation, reason)
 		return
 	}

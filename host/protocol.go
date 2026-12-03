@@ -10,6 +10,7 @@ var protocolJSON []byte
 
 type wire struct {
 	HoldMinutes  int    `json:"holdMinutes"`
+	LinkParam    string `json:"linkParam"`
 	EndOfInput   string `json:"endOfInput"`
 	Stdout       byte   `json:"stdout"`
 	Stderr       byte   `json:"stderr"`

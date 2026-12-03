@@ -8,6 +8,7 @@ export type RawSocket = { send(data: Uint8Array<ArrayBuffer> | string): void; cl
 export type OpenRaw = (url: URL, what: string, onMessage: (data: RawMessage) => void, onClose: (reason: string | undefined) => void, signal: AbortSignal) => Promise<RawSocket>;
 
 export interface ResumableOptions {
+	link?: string;
 	first: URL;
 	attach: (received: number) => URL;
 	open: OpenRaw;
@@ -71,14 +72,19 @@ export class ResumableSocket {
 		this.#options = options;
 		this.#state = { kind: "opening", heardAt: Date.now() };
 		this.#quiet = every(options.quietLimitMs / 4, () => this.#dispatch({ kind: "quiet" }));
-		this.#unwatch = options.network.onChange(() => this.#dispatch({ kind: "network" }));
+		this.#unwatch = options.network.onChange((change) => {
+			if (change) this.#trace("network", change);
+			this.#dispatch({ kind: "network" });
+		});
 	}
 
 	static async connect(options: ResumableOptions): Promise<ResumableSocket> {
 		const resumable = new ResumableSocket(options);
+		resumable.#trace("dial", { phase: "start" });
 		try {
 			resumable.#dispatch({ kind: "opened", socket: await resumable.#open(options.first, NORMAL_CLOSURE) });
 		} catch (error) {
+			resumable.#trace("ended", { outcome: "start_failed" });
 			resumable.close();
 			throw error;
 		}
@@ -114,11 +120,21 @@ export class ResumableSocket {
 		}
 		const was = linkOf(before);
 		const link = linkOf(state);
-		if (was !== undefined && link !== undefined && link !== was) this.#options.onLink?.(link);
+		if (was !== undefined && link !== undefined && link !== was) {
+			if (link === "offline") this.#trace("offline");
+			this.#options.onLink?.(link);
+		}
+	}
+
+	#trace(state: string, details: Record<string, string | number | boolean> = {}): void {
+		const { link } = this.#options;
+		if (!link) return;
+		const fields = { link, state, ...details };
+		if (state === "gave_up") log.warn("host.resume", fields);
+		else log.info("host.resume", fields);
 	}
 
 	#run(effect: Effect<RawSocket>): void {
-		const { what } = this.#options;
 		switch (effect.kind) {
 			case "deliver":
 				this.#received++;
@@ -126,19 +142,20 @@ export class ResumableSocket {
 			case "resend": {
 				const missing = this.#sent.since(effect.from);
 				for (const data of missing) effect.socket.send(data);
-				return log.info("host.resume", { what, state: "attached", attempts: effect.attempts, resent: missing.length, received: this.#received });
+				return this.#trace("attached", { attempts: effect.attempts, resent: missing.length, received: this.#received });
 			}
 			case "close":
 				return effect.socket.close(effect.code);
 			case "dial":
+				this.#trace("dial", { phase: "attach", attempt: effect.from.attempt });
 				return void this.#open(this.#options.attach(this.#received), undefined).then(
 					(socket) => this.#dispatch({ kind: "dialed", from: effect.from, socket }),
 					() => this.#dispatch({ kind: "unreachable", from: effect.from }),
 				);
 			case "dropped":
-				return log.info("host.resume", { what, state: "dropped", received: this.#received, sent: this.#sent.end });
+				return this.#trace("dropped", { received: this.#received, sent: this.#sent.end });
 			case "gave_up":
-				return log.warn("host.resume", { what, state: "gave_up", attempts: effect.attempts });
+				return this.#trace("gave_up", { attempts: effect.attempts });
 			case "final":
 				return this.#options.onClose(effect.reason);
 		}

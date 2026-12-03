@@ -34,7 +34,7 @@
   - **還要配對過的金鑰**（2026-10-25 起）。Tailscale 證明的是「哪台裝置」，不是「哪個 app」：手機上任何有網路權限的 app 都經由同一個 VPN 連得到這個 port。實測 S24 上的 adb shell（uid 2000，不是 pi）拿 `/info` 得到 200，`/exec` 用同一道檢查。所以除了 `/version` 和 `/pair`，每個請求都要帶 `key`，而且必須是這台電腦配對時發出去的：
     - `pi-mobile pair` 產生一組 6 位數配對碼，15 分鐘內有效，錯 5 次作廢；`~/.pi/mobile/pairing.json` 只存它的 SHA-256。
     - `POST /pair?code=` 用掉配對碼，回一把 32 bytes 的金鑰；`~/.pi/mobile/paired.json` 只存金鑰的 SHA-256 和配對的裝置名稱。配對碼錯回 422，沒有等待中的配對碼回 410。
-    - 金鑰放在 query（`?key=`），因為 WebView 的 WebSocket 不能帶標頭；電腦端的 log 只記路徑。
+    - 金鑰放在 query（`?key=`），因為 WebView 的 WebSocket 不能帶標頭；電腦端不記原始 query。
     - 手機把金鑰存在 Keystore（`host.<id>.key`），不放在 `settings.hosts`。
     - 保留的 session（見下面）綁定開它的那把金鑰（2026-10-26 起）：接回時金鑰不同就回 `no such session`，不透露它存在；另一把金鑰拿同一個 token 開新的 session 會被拒絕（`session token in use`），不會頂掉原本的。
     - **每條連線都屬於一個配對**（`host/connections.go`）：保留的 session 和一般的 `/exec` 都登記在開它的金鑰底下。配對一被刪掉，它開著的連線全部結束，指令的程序群組也一起結束。
@@ -54,6 +54,8 @@
   - 手機**刻意**關掉連線時（runtime 重建、hello 不對、啟動逾時）送 normal closure（1000），電腦立刻結束 session 和它的 process group，不等寬限期；網路掉了沒有 close frame，手機因為 20 秒沒訊息而重接時也不帶 code，這兩種照舊保留。
   - 送給手機的每則訊息都編號、留在一個 8 MiB 的環裡；手機帶 `attach=<token>&received=<已收到幾則>` 回來，電腦先回 `{"received":N}` 說自己收到幾則，再補送手機沒收到的；手機也補送電腦沒收到的。兩邊的連線狀態、轉換和協定的模型檢查見 [resume-protocol.md](resume-protocol.md)。電腦把一則輸入計數和寫進 stdin 放在同一把鎖裡（2026-11-14 起），舊連線上已計數的輸入一定比新連線補送的先寫進去。pi-env `Connection` 的請求 id 不變，所以斷線前送出的 `exec` 在接上後直接拿到結果；斷線期間手機替 daemon 送 ping，pi-env 不會因為 30 秒沒收到東西而放棄（見 [architecture.md](../architecture.md) § 電腦）。
   - 手機端（`resumable-socket.ts`）以 1、2、4、8、15 秒退避重試，只算有網路卻連不上的 4.5 分鐘；沒網路時不重試、顯示「等網路中」，網路回來或 app 回到前景就立刻重接，每次接上後 20 秒內沒收到 `{"received":N}` 就放棄這次、照退避再試；撥號本身（第一次連線或接回）也以同一個 `quietSeconds` 為限：20 秒內 WebSocket 沒開也沒報錯，就中止它、算這次連不上（第一次連線以「沒有在 20 秒內接上」失敗；之後才開成的 socket，第一次連線的以 1000 關掉，接回的不帶代碼關掉，不結束電腦上保留的 session）；電腦回 `no such session`（寬限過了或 pi-env 已退出）或 `too far behind to resume`（環滿了）就放棄，工具回「結果不明」。手機 20 秒沒收到任何訊息（`protocol.json` 的 `quietSeconds`）也走同一條重接的路，不再直接 teardown。WebView 看不到 WebSocket 的 ping，所以電腦在連線安靜超過半個 ping 間隔（5 秒）時，送一則 `alive`（`{}`），它跟輸出一樣計數、會補送，手機只當成聽到了；舊版 app 會把它當成不認得的文字訊息略過。2026-11-14 之前沒有這則訊息，閒著的 egress bridge 和電腦上的 MCP 每 25 秒會斷一次再重接（本機 PoC 量到 20、45、70 秒各一次）。
+  - Android 在第一條電腦連線建立時開始聽預設網路和下層網路的變化，最後一條結束就解除。這個監聽不跟 Activity 一起暫停，也不用輪詢。Wi-Fi 換成行動網路但仍有網路時，同樣會通知正在等重連的連線；已在撥號的連線等當次失敗再立即重試，不同時撥兩次，也不切斷仍正常運作的舊連線。
+  - 主機記 `start`、`attach`、`detach`、`expire`、`refuse`，手機記 `host.resume`。同一條電腦連線以手機每次新建的 `link` 對回，不使用配對金鑰或 session token；舊手機沒有帶 ID 時，主機給已建立的 session 一個本機 ID。開發版用 adb 看 `host.resume`，含網路變化、撥號及重連結果。
   - 面板的電腦狀態在這段期間顯示「重新連線中」。
   - 2026-10-26 S24 實測：容器裡 240 秒的指令執行中，把手機的 Tailscale 強制停止 75 秒再啟動，電腦 19 秒後判定斷線，手機回來 1 秒內接上並補送 21 則訊息，24 行輸出一行不少地回到對話。
 - **連線結束，它開的程序也結束**：`/exec` 和 `/env` 的指令各自是一個程序群組（`Setpgid`）。手機的連線斷了，整個群組先收到 SIGTERM，2 秒後 SIGKILL。以前只殺掉 login shell，它底下的 npx、node 會變成孤兒一直留著（實測留了 7 個 computer-use-mcp）。`/exec` 的 shell 自己結束時，留在群組裡的也一起結束；還佔著輸出的程序最多等 5 秒（`WaitDelay`）。`host/main_test.go` 測這兩件事。

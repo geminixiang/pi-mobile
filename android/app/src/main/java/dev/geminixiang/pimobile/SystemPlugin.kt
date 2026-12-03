@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
@@ -28,6 +27,13 @@ private const val UPDATE_READ_MS = 60_000
 
 @CapacitorPlugin(name = "System")
 class SystemPlugin : Plugin() {
+    private val connectivity get() = context.getSystemService(ConnectivityManager::class.java)
+    private val linkNetwork by lazy { LinkNetwork(connectivity) { notifyListeners("networkChange", it) } }
+
+    override fun handleOnDestroy() {
+        bridge.executeOnMainThread { linkNetwork.stop() }
+    }
+
     @PluginMethod
     fun openExternal(call: PluginCall) {
         val url = call.getString("url")
@@ -65,17 +71,24 @@ class SystemPlugin : Plugin() {
 
     @PluginMethod
     fun network(call: PluginCall) {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        @Suppress("DEPRECATION")
-        val online =
-            connectivity.allNetworks.any { network ->
-                val capabilities = connectivity.getNetworkCapabilities(network)
-                capabilities != null &&
-                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        call.resolve(JSObject().put("online", connectivity.validatedNetworks().isNotEmpty()))
+    }
+
+    @PluginMethod
+    fun watchNetwork(call: PluginCall) {
+        val enabled = call.getBoolean("enabled")
+        if (enabled == null) {
+            call.reject("enabled required")
+            return
+        }
+        bridge.executeOnMainThread {
+            try {
+                if (enabled) linkNetwork.start() else linkNetwork.stop()
+                call.resolve()
+            } catch (failure: RuntimeException) {
+                call.reject("could not change network observation", failure)
             }
-        call.resolve(JSObject().put("online", online))
+        }
     }
 
     @PluginMethod

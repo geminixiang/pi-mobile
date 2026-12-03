@@ -5,7 +5,7 @@ import wire from "../../host/protocol.json" with { type: "json" };
 import { log } from "pi-mobile-base/log";
 import { decode } from "../parse.ts";
 import { randomHex } from "../encoding.ts";
-import { deviceNetwork, type Network } from "../net/network.ts";
+import { computerNetwork, type Network } from "../net/network.ts";
 import { hostTraffic } from "../net/traffic.ts";
 import type { Link, RawMessage } from "./resumable-link.ts";
 import { type OpenRaw, RESUME_LIMIT_MS, type ResumableOptions, ResumableSocket } from "./resumable-socket.ts";
@@ -36,7 +36,7 @@ export function lost(message: string): RemoteError {
 
 export type Dial = { open: OpenRaw; network: Network };
 
-export const deviceDial: Dial = { open: openSocket, network: deviceNetwork };
+export const deviceDial: Dial = { open: openSocket, network: computerNetwork };
 
 export function holdSocket(
 	reach: Reach,
@@ -47,12 +47,14 @@ export function holdSocket(
 	dial: Dial,
 	handlers: Pick<ResumableOptions, "onMessage" | "onClose" | "onLink">,
 ): Promise<ResumableSocket> {
+	const link = `l-${randomHex(12)}`;
 	return ResumableSocket.connect({
+		link,
 		quietLimitMs: wire.quietSeconds * 1000,
 		resumeLimitMs: RESUME_LIMIT_MS,
 		traffic: hostTraffic(reach.address),
-		first: socketUrl(reach, path, first),
-		attach: (received) => socketUrl(reach, path, { attach: token, received: String(received) }),
+		first: socketUrl(reach, path, { ...first, [wire.linkParam]: link }),
+		attach: (received) => socketUrl(reach, path, { attach: token, received: String(received), [wire.linkParam]: link }),
 		...dial,
 		what,
 		...handlers,

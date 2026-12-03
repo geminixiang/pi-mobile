@@ -1,5 +1,6 @@
 {
 	"holdMinutes": 15,
+	"linkParam": "link",
 	"endOfInput": "eof",
 	"stdout": 1,
 	"stderr": 2,

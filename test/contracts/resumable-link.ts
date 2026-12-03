@@ -11,7 +11,7 @@ const offline = (now: number): World => ({ now, online: false, kept: 0 });
 const budget = (unreachableMs: number, onlineSince: number | undefined): Budget => ({ unreachableMs, onlineSince });
 
 const up: LinkState<Socket> = { kind: "up", socket: old, heardAt: 1000 };
-const dialing: Dialing<Socket> = { kind: "dialing", attempt: 2, budget: budget(0, 5000) };
+const dialing: Dialing<Socket> = { kind: "dialing", id: Symbol(), attempt: 2, budget: budget(0, 5000), retryOnFailure: false };
 const resuming: LinkState<Socket> = { kind: "resuming", attempt: 2, budget: budget(0, 5000), socket: fresh, heardAt: 6000 };
 const waiting: LinkState<Socket> = { kind: "waiting", attempt: 1, budget: budget(0, 5000), delay: 2000 };
 const away: LinkState<Socket> = { kind: "offline", attempt: 1, budget: budget(3000, undefined) };
@@ -96,12 +96,15 @@ export const checks: Check[] = [
 		"link: a retry dials with the next attempt, the network coming back dials from attempt 0, and neither dials while offline",
 		async () => {
 			const retried = step(waiting, { kind: "retry" }, online(8000), rules);
-			assert.deepEqual(retried.state, { kind: "dialing", attempt: 2, budget: budget(0, 5000) });
+			assert.equal(retried.state.kind, "dialing");
+			assert.deepEqual(retried.state, { ...dialing, id: retried.state.id });
 			assert.deepEqual(retried.effects, [{ kind: "dial", from: retried.state }]);
-			assert.deepEqual(step(away, { kind: "network" }, online(8000), rules).state, { kind: "dialing", attempt: 1, budget: budget(3000, 8000) });
+			const back = step(away, { kind: "network" }, online(8000), rules).state;
+			assert.equal(back.kind, "dialing");
+			assert.deepEqual(back, { ...dialing, id: back.id, attempt: 1, budget: budget(3000, 8000) });
 			assert.deepEqual(step(waiting, { kind: "network" }, offline(8000), rules), { state: { kind: "offline", attempt: 0, budget: budget(3000, undefined) }, effects: [] });
 			for (const state of [up, dialing, resuming, away, closed]) unchanged(state, step(state, { kind: "retry" }, online(8000), rules));
-			for (const state of [up, dialing, resuming, closed]) unchanged(state, step(state, { kind: "network" }, online(8000), rules));
+			for (const state of [up, closed]) unchanged(state, step(state, { kind: "network" }, online(8000), rules));
 		},
 	],
 	[
@@ -120,13 +123,26 @@ export const checks: Check[] = [
 		},
 	],
 	[
+		"link: a network event during a dial stops charging offline time without opening a second socket",
+		async () => {
+			const cut = step(dialing, { kind: "network" }, offline(8000), rules);
+			assert.deepEqual(cut, { state: { ...dialing, budget: budget(3000, undefined) }, effects: [] });
+			const back = step(cut.state, { kind: "network" }, online(400_000), rules);
+			assert.deepEqual(back, { state: { ...dialing, budget: budget(3000, 400_000), retryOnFailure: true }, effects: [] });
+			const next = step(back.state, { kind: "unreachable", from: dialing }, online(400_001), rules);
+			assert.equal(next.state.kind, "dialing");
+			assert.equal(next.state.attempt, 1);
+			assert.deepEqual(next.effects, [{ kind: "dial", from: next.state }]);
+		},
+	],
+	[
 		"link: a dial that answers for the current attempt resumes on it; a stale one is closed and a stale failure is ignored",
 		async () => {
 			assert.deepEqual(step(dialing, { kind: "dialed", from: dialing, socket: fresh }, online(6000), rules), {
 				state: { kind: "resuming", attempt: 2, budget: budget(0, 5000), socket: fresh, heardAt: 6000 },
 				effects: [],
 			});
-			const other: Dialing<Socket> = { ...dialing };
+			const other: Dialing<Socket> = { ...dialing, id: Symbol() };
 			assert.deepEqual(step(dialing, { kind: "dialed", from: other, socket: fresh }, online(6000), rules), { state: dialing, effects: [{ kind: "close", socket: fresh, code: 1000 }] });
 			assert.deepEqual(step(dialing, { kind: "unreachable", from: dialing }, online(6000), rules).state, { kind: "waiting", attempt: 2, budget: budget(0, 5000), delay: 4000 });
 			unchanged(dialing, step(dialing, { kind: "unreachable", from: other }, online(6000), rules));
