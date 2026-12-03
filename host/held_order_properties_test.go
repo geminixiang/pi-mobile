@@ -50,7 +50,7 @@ func TestAcknowledgedInputCannotBeOvertakenAcrossLinks(t *testing.T) {
 				return
 			}
 			ctx, cancel := context.WithCancel(context.Background())
-			session, err := startHeld("order:"+token, digest(""), exec.CommandContext(ctx, "cat"), cancel, nil, true, conn, r.Context())
+			session, err := startHeld("order:"+token, digest(""), exec.CommandContext(ctx, "cat"), cancel, nil, true, conn, r.Context(), linkTrace{})
 			if err != nil {
 				cancel()
 				_ = conn.Close(websocket.StatusInternalError, err.Error())

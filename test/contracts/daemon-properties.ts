@@ -21,7 +21,7 @@ export const checks: Check[] = [
 						child.once("error", started.reject);
 						child.stdout.on("data", handlers.onData);
 						child.stdin.on("error", () => child.stdin.destroy());
-						child.once("close", (code, signal) => handlers.onClose(`daemon exited (${code ?? signal})`));
+						child.once("close", (code, signal) => handlers.onClose({ kind: "disconnected", message: `daemon exited (${code ?? signal})` }));
 						await started.promise;
 						return {
 							send: (data) => {

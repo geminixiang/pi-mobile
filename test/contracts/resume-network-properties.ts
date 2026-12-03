@@ -32,8 +32,9 @@ export const checks: Check[] = [
 						network: {
 							online: () => online,
 							onChange: (listener) => {
-								route.addEventListener("change", listener);
-								return () => route.removeEventListener("change", listener);
+								const forward = () => listener();
+								route.addEventListener("change", forward);
+								return () => route.removeEventListener("change", forward);
 							},
 						},
 						open: async (url, _what, _onMessage, onClose) => {

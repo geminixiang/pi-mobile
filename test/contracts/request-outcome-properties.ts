@@ -24,7 +24,7 @@ export const checks: Check[] = [
 							const opened = Promise.withResolvers<void>();
 							link.once("error", opened.reject);
 							link.once("connect", opened.resolve);
-							link.once("close", () => handlers.onClose("daemon closed before hello"));
+							link.once("close", () => handlers.onClose({ kind: "disconnected", message: "daemon closed before hello" }));
 							link.on("data", handlers.onData);
 							await opened.promise;
 							return { send: (data) => void link.write(data), close: () => void link.destroy() };

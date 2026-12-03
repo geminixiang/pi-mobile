@@ -16,7 +16,7 @@ export const checks: Check[] = [
 						const started = Promise.withResolvers<void>();
 						child.once("spawn", started.resolve);
 						child.once("error", started.reject);
-						child.once("close", (code) => handlers.onClose(`daemon exited (${code})`));
+						child.once("close", (code) => handlers.onClose({ kind: "disconnected", message: `daemon exited (${code})` }));
 						child.stdin.on("error", () => child.stdin.destroy());
 						let pending = Buffer.alloc(0);
 						let greeting = true;
