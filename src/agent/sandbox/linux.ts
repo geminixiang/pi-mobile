@@ -368,7 +368,7 @@ export const linuxDaemon: OpenLinux = async (token, handlers, github) => {
 		if (event.session !== known.session) return;
 		if (event.kind === "data") return handlers.onData(fromBase64(event.data));
 		stop();
-		handlers.onClose(event.reason);
+		handlers.onClose({ kind: "disconnected", message: event.reason });
 	};
 	await listening;
 	try {
@@ -380,7 +380,7 @@ export const linuxDaemon: OpenLinux = async (token, handlers, github) => {
 	const session = known.session;
 	for (const event of early.splice(0)) deliver(event);
 	return {
-		send: (data) => void Linux.write({ session, data: toBase64(data) }).catch((error: unknown) => handlers.onClose(`writing to Linux failed: ${messageOf(error)}`)),
+		send: (data) => void Linux.write({ session, data: toBase64(data) }).catch((error: unknown) => handlers.onClose({ kind: "disconnected", message: `writing to Linux failed: ${messageOf(error)}` })),
 		close: () => {
 			stop();
 			void orLogged(Linux.close({ session }), "linux.close_failed", undefined);

@@ -27,7 +27,7 @@ function daemons() {
 		child.stdout.on("data", (data: Buffer) => handlers.onData(new Uint8Array(data)));
 		child.on("exit", () => {
 			counts.exited += 1;
-			handlers.onClose("the daemon exited");
+			handlers.onClose({ kind: "disconnected", message: "the daemon exited" });
 		});
 		return { send: (data: Uint8Array) => void child.stdin.write(data), close: () => void child.stdin.end() };
 	};
