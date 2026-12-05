@@ -6,16 +6,19 @@ import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Page } from "./page.ts";
+import { apkProblem, restoreDecision, scheduleProblem, signingDigests, SLOT_MINUTES, STORE_ROOTS } from "./linux-slot.ts";
 
-const [mode, serial, official, baseline, linux, destination, ...extra] = process.argv.slice(2);
+const [mode, serial, baseline, linux, destination, ...extra] = process.argv.slice(2);
 const emulated = /^emulator-\d+$/.test(serial ?? "");
-if (extra.length || !destination || !(mode === "--emulator" && emulated || mode === "--phone" && !emulated && serial.includes(":"))) {
-	throw new Error("Usage: node test/device/linux-s24.js --emulator|--phone SERIAL OFFICIAL_0.20.3.apk BASELINE_DEV.apk LINUX_DEV.apk NEW_OUTPUT_DIR");
+const guardTest = mode === "--emulator-guard-test";
+if (extra.length || !destination || !((mode === "--emulator" || guardTest) && emulated || mode === "--phone" && !emulated && serial?.includes(":"))) {
+	throw new Error("Usage: node test/device/linux-s24.js --emulator|--emulator-guard-test|--phone SERIAL BASELINE.apk LINUX.apk NEW_OUTPUT_DIR");
 }
 const pkg = "dev.geminixiang.pimobile";
 const activity = `${pkg}/.MainActivity`;
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const out = resolve(destination);
+const restoreApk = resolve(out, "restore.apk");
 const sdk = process.env.ANDROID_HOME ?? `${process.env.HOME}/Library/Android/sdk`;
 const adbPath = process.env.ADB ?? `${sdk}/platform-tools/adb`;
 const tools = process.env.ANDROID_BUILD_TOOLS ?? `${sdk}/build-tools/37.0.0`;
@@ -24,6 +27,8 @@ const prefix = `tmp linux ${randomUUID().slice(0, 8)}`;
 const run = promisify(execFile);
 const started = Date.now();
 const UNLOCK_SECONDS = 90;
+const slotEnd = started + SLOT_MINUTES * 60_000;
+const testsEnd = slotEnd - 4 * 60_000;
 const steps = [];
 const problems = [];
 const controller = new AbortController();
@@ -33,7 +38,7 @@ process.on("SIGTERM", cancel);
 const [provider, model] = [process.env.LINUX_TEST_PROVIDER, process.env.LINUX_TEST_MODEL];
 if (Boolean(provider) !== Boolean(model)) throw new Error("Set both LINUX_TEST_PROVIDER and LINUX_TEST_MODEL, or neither");
 
-let deadline = started + 26 * 60_000;
+let deadline = testsEnd;
 let port;
 let page;
 let changed = false;
@@ -41,7 +46,11 @@ let whitelist;
 let accessibility;
 let accessibilityOn;
 let keepAwake;
-let restoreCheck;
+let installedApk;
+let baselineApk;
+let linuxApk;
+let migrated;
+let guardFixture;
 let logSince = 0;
 let restoring = false;
 
@@ -64,7 +73,7 @@ const wait = (ms) => {
 
 async function step(name, seconds, work, required = false) {
 	const at = Date.now();
-	deadline = Math.min(started + 26 * 60_000, at + (seconds + (emulated ? 0 : UNLOCK_SECONDS)) * 1000);
+	deadline = Math.min(testsEnd, at + (seconds + (emulated ? 0 : UNLOCK_SECONDS)) * 1000);
 	report(`start ${name}`);
 	try {
 		controller.signal.throwIfAborted();
@@ -157,16 +166,18 @@ async function install(path) {
 	return text;
 }
 
+const apkHash = async (path) => createHash("sha256").update(await readFile(path)).digest("hex");
+
 async function apkInfo(path) {
 	const absolute = resolve(path);
-	const badging = await command(`${tools}/aapt`, ["dump", "badging", absolute]);
-	const first = badging.split("\n")[0];
-	assert(first.includes(`name='${pkg}'`) && first.includes("versionCode='2003'"), `unexpected package or version code: ${first}`);
+	const first = (await command(`${tools}/aapt`, ["dump", "badging", absolute])).split("\n")[0];
+	const info = /^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/.exec(first);
+	assert(info?.[1] === pkg, `Expected APK for ${pkg}: ${first}`);
 	const verification = await command(`${tools}/apksigner`, ["verify", "--print-certs", absolute]);
-	const signer = verification.split("\n").find((line) => line.includes("certificate SHA-256 digest:"));
-	assert(signer, "APK signing certificate missing");
+	const signer = signingDigests(verification);
+	assert(signer, "APK signing certificate missing; verify the APK with apksigner");
 	const entries = (await command("unzip", ["-Z1", absolute])).split("\n");
-	return { path: absolute, first, signer, sha256: createHash("sha256").update(await readFile(absolute)).digest("hex"), linux: entries.includes("lib/arm64-v8a/libpilinux_embed.so") && entries.includes("assets/pi-linux/rootfs.tgz") };
+	return { path: absolute, versionName: info[3], versionCode: Number(info[2]), signer, sha256: await apkHash(absolute), linux: entries.includes("lib/arm64-v8a/libpilinux_embed.so") && entries.includes("assets/pi-linux/rootfs.tgz") };
 }
 
 async function evidence(name) {
@@ -327,7 +338,7 @@ async function doze(bot, exempt) {
 		await evidence(`${tag}-during`);
 	} finally {
 		const limit = deadline;
-		deadline = Math.min(started + 26 * 60_000, Date.now() + 10_000);
+		deadline = Math.min(testsEnd, Date.now() + 10_000);
 		try {
 			const result = await shell("date +%s; cmd deviceidle unforce");
 			unforced = Number(result.split("\n")[0]);
@@ -353,28 +364,70 @@ async function doze(bot, exempt) {
 	assert(beforeUnforce || !exempt, "exempt Doze command did not reach its local marker before unforce");
 }
 
+async function scheduleGuard() {
+	const state = await cdp(`const rt = window.piRuntime;
+	await rt.triggers.sync();
+	let snapshot;
+	rt.triggers.subscribe((state) => { snapshot = state; })();
+	const activeIds = await new Promise((resolve) => {
+		const stop = rt.subscribeActivity((ids) => { stop(); resolve([...ids]); });
+	});
+	return { ...snapshot, busy: activeIds, bots: await rt.bots(), now: Date.now() };`, 18_000);
+	const problem = scheduleProblem({ ...state, bots: state.bots.filter((bot) => !bot.name.startsWith(`${prefix} `)) });
+	assert(!problem, problem);
+}
+
+async function guardRestore() {
+	const { sha256 } = await installedPackage();
+	if (sha256 === installedApk.sha256 || sha256 === baselineApk.sha256) return;
+	assert(sha256 === linuxApk.sha256, "Installed APK is not a verified slot APK; do not replace it until the Linux store is checked.");
+	assert(migrated, "Temporary guard Bot is missing; keep the Linux build until the store can be checked.");
+	const bots = await cdp("return await window.piRuntime.bots();");
+	const temporary = bots.filter((bot) => bot.name.startsWith(`${prefix} `) && bot.id !== guardFixture);
+	assert(temporary.some((bot) => bot.id === migrated), "Cannot verify the identity of the guard Bot; leave Linux installed.");
+	const inventory = await execute(migrated, `set -e; for dir in ${STORE_ROOTS.join(" ")}; do
+		[ -e "$dir" ] || continue
+		test -d "$dir" && test -r "$dir" && test -x "$dir" || exit 1
+		for path in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
+			if [ -e "$path" ] || [ -L "$path" ]; then stat -c '%Y %n' "$path"; fi
+		done
+	done`);
+	assert(inventory.code === 0, "Cannot inventory the Linux store; keep the Linux build until the files can be checked.");
+	const decision = restoreDecision(inventory.stdout, temporary.map((bot) => bot.folder));
+	await save("restore-guard.json", decision);
+	if (decision.kind === "restore") return;
+	await save("real-bot-touched.json", decision.folders);
+	throw new Error("Linux data found outside this run's temporary bots. Keep the Linux build installed until the files in real-bot-touched.json are carried back.");
+}
+
 async function cleanup() {
 	restoring = true;
-	deadline = Math.min(started + 30 * 60_000, Date.now() + 210_000);
+	deadline = Math.min(slotEnd, Date.now() + 210_000);
 	const at = Date.now();
 	const failures = [];
 	const attempt = async (label, work) => {
 		try { await work(); } catch (error) { failures.push(`${label}: ${error}`); }
 	};
+	let restored = false;
 	if (changed) {
 		await attempt("export Linux log", async () => save("linux-logcat.txt", await logs()));
 		await attempt("exit Doze", () => shell("cmd deviceidle unforce"));
 		await attempt("restore exemption", () => exemption(whitelist));
-		await attempt("wake", front);
-		await attempt("remove test bots", async () => {
+		await attempt("APK restore", async () => {
+			await front();
 			await attach();
-			await cdp(`const s = window.linuxS24; if (s?.running) await s.bot.stop();
-			const ids = (await window.piRuntime.bots()).filter((b) => /^tmp linux [0-9a-f]{8} /.test(b.name)).map((b) => b.id);
+			await cdp("const s = window.linuxS24; if (s?.running) await s.bot.stop(); return true;");
+			await guardRestore();
+			await cdp(`const ids = (await window.piRuntime.bots()).filter((b) => b.name.startsWith(${json(`${prefix} `)})).map((b) => b.id);
 			for (const id of ids) await window.piRuntime.removeBot(id);
 			return ids.length;`, 45_000);
+			assert(await apkHash(restoreApk) === installedApk.sha256, "Restore copy changed; replace it with the verified APK before restoring.");
+			await save("restore.txt", await install(restoreApk));
+			const { sha256 } = await installedPackage();
+			await save("restored-apk.json", { expected: installedApk.sha256, installed: sha256 });
+			assert(sha256 === installedApk.sha256, "installed APK does not match the preflight backup");
+			restored = true;
 		});
-		await attempt("restore official APK", async () => save("restore.txt", await install(official)));
-		await attempt("verify official bytes", async () => assert(await installedHash() === restoreCheck, "installed APK does not match the official file"));
 		for (const [key, value] of [["enabled_accessibility_services", accessibility], ["accessibility_enabled", accessibilityOn]]) {
 			await attempt(`restore ${key}`, () => value === "null" ? shell("settings", "delete", "secure", key) : shell("settings", "put", "secure", key, `'${value}'`));
 		}
@@ -384,26 +437,32 @@ async function cleanup() {
 		}
 	}
 	await attempt("remove driver forward", detach);
-	await save("cleanup.json", { seconds: elapsed(at), failures, restored: changed && failures.length === 0 });
+	await save("cleanup.json", { seconds: elapsed(at), failures, restored });
 	problems.push(...failures);
 	report(failures.length ? `cleanup failed: ${failures.join("; ")}` : "cleanup complete");
 }
 
-async function installedHash() {
-	const path = (await shell("pm path", pkg)).split("\n").find((line) => line.endsWith("/base.apk"))?.slice(8);
-	assert(path, "installed base.apk missing");
-	return (await shell("sha256sum", `'${path}'`)).split(" ")[0];
+async function installedPackage() {
+	const paths = (await shell("pm path", pkg)).split("\n");
+	const path = paths[0].match(/^package:(\/[^']+\/base\.apk)$/)?.[1];
+	assert(paths.length === 1 && path, `Install a single, restorable APK for ${pkg} before the slot; split or missing APKs cannot be restored by this driver.`);
+	const sha256 = (await shell("sha256sum", `'${path}'`)).split(" ")[0];
+	assert(/^[a-f0-9]{64}$/.test(sha256), "Cannot hash the installed APK; check adb access before the slot.");
+	return { path, sha256 };
 }
 
 async function main() {
-	let migrated;
 	await step("preflight", 65, async () => {
 		const initial = await shell("getprop ro.kernel.qemu");
 		assert(emulated === (initial === "1"), "mode disagrees with the selected Android device");
-		const apks = await Promise.all([official, baseline, linux].map(apkInfo));
-		assert(new Set(apks.map((a) => a.signer)).size === 1, "APK signing certificates differ");
-		assert(apks[0].first.includes("versionName='0.20.3'") && apks.slice(1).every((a) => a.first.includes("versionName='0.20.3-dev'")), "expected official 0.20.3 and two 0.20.3-dev APKs");
-		assert(!apks[0].linux && !apks[1].linux && apks[2].linux, "expected two just-bash APKs and one Linux APK");
+		const installed = await installedPackage();
+		const restoreSha = await command(adbPath, ["-s", serial, "pull", installed.path, restoreApk], 35_000).then(() => apkHash(restoreApk)).catch((error) => {
+			throw new Error(`Restore APK copy could not be pulled or read; check adb and output-folder permissions, then retry: ${error}`);
+		});
+		[installedApk, baselineApk, linuxApk] = await Promise.all([restoreApk, baseline, linux].map(apkInfo));
+		const problem = apkProblem({ ...installedApk, sha256: installed.sha256 }, baselineApk, linuxApk, restoreSha);
+		assert(!problem, problem);
+		assert(!installedApk.linux, "Start from the user's just-bash APK; a previous slot left Linux installed and may contain files to carry back.");
 		const idle = await shell("cmd deviceidle get force");
 		assert(idle === "false" || idle === "0", `Doze is already forced or unavailable: ${idle}`);
 		whitelist = (await shell("cmd deviceidle whitelist")).split("\n").some((line) => line.startsWith(`user,${pkg},`));
@@ -412,33 +471,38 @@ async function main() {
 		keepAwake = await shell("settings get global stay_on_while_plugged_in");
 		const initialBattery = await shell("dumpsys battery");
 		assert(emulated || !/powered: true/i.test(initialBattery), "unplug the phone before measuring");
-		restoreCheck = apks[0].sha256;
 		logSince = await deviceTime();
-		if (emulated) {
-			changed = true;
-			await install(official);
-			await shell("dumpsys battery unplug");
-			await shell("settings put global stay_on_while_plugged_in 0");
-		}
-		assert(await installedHash() === restoreCheck, "install the verified official 0.20.3 APK before the phone slot");
-		await save("preflight.json", { apks, emulated, model: await shell("getprop ro.product.model"), os: await shell("getprop ro.build.version.release"), whitelist, accessibility, accessibilityOn, initialBattery });
+		await save("preflight.json", { installed, installedApk, baselineApk, linuxApk, emulated, model: await shell("getprop ro.product.model"), os: await shell("getprop ro.build.version.release"), whitelist, accessibility, accessibilityOn, initialBattery });
+		await front();
+		await attach();
+		await scheduleGuard();
+		const beforeInstall = await installedPackage();
+		assert(beforeInstall.sha256 === installed.sha256, "Installed APK changed during preflight; restart with a fresh backup.");
 	}, true);
 	await step("baseline-install", 55, async () => {
 		changed = true;
+		if (emulated) {
+			await shell("dumpsys battery unplug");
+			await shell("settings put global stay_on_while_plugged_in 0");
+		}
 		await install(baseline);
 		await attach();
 		migrated = await newBot("migration");
 		await file(migrated, "/linux-s24.txt", "original\n");
 	}, true);
-	await step("model-ready", 40, async () => {
-		await turn(await newBot("gateway"), "只回答「可以」，不需要用工具。");
-		const state = await finish("model-ready", 28);
-		assert(state.entries.some((entry) => entry.role === "assistant" && entry.stopReason !== "error" && entry.text.includes("可以")), "the selected model returned no usable answer");
-	}, true);
-	await step("baseline-energy", 210, () => energy("baseline", migrated));
-	await step("baseline-cost", 75, () => cost("baseline"));
-	await step("baseline-natural", 50, async () => natural("baseline", await newBot("baseline natural")));
+	if (!guardTest) {
+		await step("model-ready", 40, async () => {
+			await turn(await newBot("gateway"), "只回答「可以」，不需要用工具。");
+			const state = await finish("model-ready", 28);
+			assert(state.entries.some((entry) => entry.role === "assistant" && entry.stopReason !== "error" && entry.text.includes("可以")), "the selected model returned no usable answer");
+		}, true);
+		await step("baseline-energy", 210, () => energy("baseline", migrated));
+		await step("baseline-cost", 75, () => cost("baseline"));
+		await step("baseline-natural", 50, async () => natural("baseline", await newBot("baseline natural")));
+	}
 	await step("linux-install-migration", 95, async () => {
+		await scheduleGuard();
+		assert(await apkHash(restoreApk) === installedApk.sha256, "Restore APK copy is missing or changed; pull and verify it before installing Linux.");
 		await install(linux);
 		await attach();
 		const verify = await execute(migrated, "test -f /etc/alpine-release && cat /etc/alpine-release && cat linux-s24.txt");
@@ -453,6 +517,15 @@ async function main() {
 		assert(legacy === "original\n", "the rollback copy changed");
 		await save("migration.json", { alpine: verify.stdout, ...mounted, legacy });
 	}, true);
+	if (guardTest) {
+		await step("guard-fixture", 40, async () => {
+			guardFixture = await newBot("pretend real");
+			await file(guardFixture, "guard-proof.txt", "retain this Linux-only fixture\n");
+			const bots = await cdp("return await window.piRuntime.bots();");
+			await save("guard-fixture.json", bots.filter((bot) => bot.name.startsWith(`${prefix} `)).map(({ id, folder }) => ({ id, folder, pretendReal: id === guardFixture })));
+		}, true);
+		return;
+	}
 	const exam = await newBot("exam");
 	await step("exam", 420, async () => {
 		await evidence("exam-before");
