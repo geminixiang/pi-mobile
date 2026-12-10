@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>收件匣 · V1 Feed</title>
+<link rel="stylesheet" href="../../packages/pi-mobile-ui/src/styles/tokens.css">
+<link rel="stylesheet" href="cards-variants.css">
+<script src="cards-variants.js" defer></script>
+<style>
+  .feed {
+    --night: var(--console-bg);
+    --paper: var(--panel);
+    --signal: color-mix(in srgb, var(--accent) 70%, var(--night));
+    --soft-ink: color-mix(in srgb, var(--console-text) 72%, var(--night));
+    color: var(--console-text); background: var(--night);
+    height: 100dvh; min-height: 666px; display: grid; grid-template-rows: 56px 1fr auto; padding: 6px 16px 18px;
+  }
+  .feed .mast { padding-inline: 4px; }
+  .feed .mast-time { color: var(--soft-ink); }
+  .feed-lane { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+  .feed-card {
+    --bot-band: var(--signal);
+    display: flex; flex-direction: column; position: absolute; inset: 0; overflow: hidden;
+    border-radius: var(--radius-xl); background: var(--paper); color: var(--text);
+    transform: translateY(calc((var(--index) - var(--position, 0)) * (100% + 12px)));
+  }
+  .feed-card[data-bot="secretary"] { --bot-band: color-mix(in srgb, var(--ok) 58%, var(--night)); }
+  .feed-card[data-bot="mail"] { --bot-band: color-mix(in srgb, var(--custom-label) 72%, var(--night)); }
+  .feed-hero { position: relative; isolation: isolate; display: grid; align-content: space-between; gap: 14px; height: clamp(174px, 28dvh, 240px); padding: 16px 20px; overflow: hidden; background: var(--bot-band); color: var(--logo-bg); }
+  .feed-hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .feed-hero-top .mono { font-size: var(--fs-meta); }
+  .feed-stamp { display: grid; place-items: center; width: 84px; height: 84px; background: var(--logo-bg); color: var(--bot-band); font-size: 54px; font-weight: 700; line-height: 1; }
+  .hero-art { position: absolute; z-index: -1; right: 0; bottom: 0; width: 70%; height: 100%; pointer-events: none; }
+  .feed-status { font: var(--fs-small) var(--mono); }
+  .feed-body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 16px 20px; overflow: auto; touch-action: none; }
+  .feed-title { max-width: 12em; font-size: clamp(26px, 8.1vw, 34px); line-height: 1.16; }
+  .feed-body .recipient { margin-top: 8px; color: var(--muted); }
+  .feed-body .draft { margin: 12px 0; padding: 10px 12px; background: var(--pending-bg); }
+  .feed-result-copy { font-size: var(--fs-prose); line-height: 1.5; margin-top: 12px; }
+  .feed-actions { margin-top: auto; padding-top: 8px; }
+  .feed-actions .main-control { --cta: var(--signal); --cta-ink: var(--logo-bg); }
+  .feed-actions .control { min-height: 52px; }
+  .feed-foot { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-top: 4px; }
+  .feed-nav { width: 44px; height: 48px; display: grid; place-items: center; }
+  .feed-nav:focus { background: var(--accent-soft); }
+  .feed-nav:disabled { opacity: .26; cursor: default; }
+  .feed-position { display: grid; justify-items: center; align-content: center; gap: 6px; color: var(--soft-ink); font: var(--fs-meta) var(--mono); }
+  .feed-meter { display: flex; gap: 4px; }
+  .feed-pip { background: currentColor; width: 14px; height: 2px; opacity: .35; }
+  .feed-pip[data-current] { opacity: 1; }
+  .feed-rest { flex: 1; display: flex; flex-direction: column; padding: 32px 24px; align-items: flex-start; justify-content: center; gap: 16px; background: var(--paper); }
+  .feed-rest .empty-mark { width: 72px; height: 72px; background: var(--ok-bg); color: var(--ok); }
+  .feed-rest h2 { font-size: 36px; }
+  .feed-rest .empty-note { color: var(--muted); }
+  .feed-rest .empty-summary { margin-top: 12px; color: var(--copy); }
+  .feed-rest .control { margin-top: 12px; }
+</style>
+</head>
+<body>
+<main class="screen feed" data-variant="feed"></main>
+</body>
+</html>

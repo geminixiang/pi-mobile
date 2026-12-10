@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>收件匣 · V3 Rich list</title>
+<link rel="stylesheet" href="../../packages/pi-mobile-ui/src/styles/tokens.css">
+<link rel="stylesheet" href="cards-variants.css">
+<script src="cards-variants.js" defer></script>
+<style>
+  .rich {
+    --morning: color-mix(in srgb, var(--ok) 16%, var(--panel));
+    --forest: color-mix(in srgb, var(--ok) 58%, var(--console-bg));
+    --cta: var(--forest); --cta-ink: var(--logo-bg);
+    --quiet: color-mix(in srgb, var(--morning) 40%, var(--panel-2));
+    padding: 6px 20px 32px;
+    background: color-mix(in srgb, var(--panel) 58%, var(--bg));
+  }
+  .rich-greeting { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 76px; align-items: center; gap: 8px; margin: 8px -20px 0; min-height: 124px; padding: 14px 20px; background: var(--morning); overflow: hidden; }
+  .rich-greeting::before { position: absolute; inset: 0; z-index: -1; content: ""; pointer-events: none; background-image: radial-gradient(var(--grid-cross) 1px, transparent 1px); background-size: 7px 7px; mask-image: linear-gradient(to left, var(--text), transparent 66%); }
+  .rich-hello { font-size: 37px; line-height: 1.12; color: var(--forest); }
+  .rich-lede { font-size: var(--fs-ui); margin-top: 8px; line-height: 1.38; color: var(--copy); }
+  .rich-avatar { display: grid; place-items: center; width: 76px; height: 76px; color: var(--forest); background: var(--interaction-card); box-shadow: var(--chip-shadow); }
+  .rich-content { padding-block: 16px; }
+  .rich-kicker { display: flex; justify-content: space-between; align-items: center; font: var(--fs-small) var(--mono); color: var(--muted); margin: 0 0 8px; }
+  .rich-decision { padding: 12px 14px; background: var(--interaction-card); border-radius: var(--radius-lg); box-shadow: var(--chip-shadow); }
+  .rich-decision h3 { font-size: var(--fs-heading); line-height: 1.3; }
+  .rich-decision .recipient { color: var(--muted); margin-top: 4px; }
+  .rich-decision .draft { padding-block: 8px; }
+  .rich-decision .draft p + p { margin-top: 3px; }
+  .rich-decision .control { min-height: 44px; }
+  .rich-outcome { padding-top: 8px; color: var(--forest); }
+  .rich-receipts { margin-top: 20px; }
+  .rich-list .rich-kicker { margin-bottom: 3px; }
+  .rich-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 72px; padding-block: 10px; }
+  .rich-result[open] .rich-row { background: var(--morning); }
+  .rich-row-avatar { display: grid; place-items: center; width: 40px; height: 40px; background: var(--morning); }
+  .rich-row-avatar[data-kind="role"] { background: var(--accent-soft); }
+  .rich-row-avatar[data-kind="mail"] { background: var(--custom-bg); }
+  .rich-row-title { display: block; font-size: var(--fs-ui); font-weight: 700; line-height: 1.4; }
+  .rich-row-sub { display: block; margin-top: 3px; font-size: var(--fs-small); line-height: 1.42; color: var(--muted); }
+  .rich-meta { display: flex; align-items: center; gap: 4px; }
+  .rich-chip { padding: 5px 6px; border-radius: var(--radius-sm); font: var(--fs-meta) var(--mono); white-space: nowrap; }
+  .rich-chip[data-kind="calendar"] { color: var(--forest); background: var(--morning); }
+  .rich-chip[data-kind="role"] { color: var(--accent); background: var(--accent-soft); }
+  .rich-chip[data-kind="mail"] { color: var(--custom-label); background: var(--custom-bg); }
+  .rich-detail { margin: 0 0 10px 50px; padding: 10px 12px; background: var(--morning); }
+  .rich-result[open]:not([data-still]) .rich-detail { animation: unfold 300ms var(--spring) both; }
+  .rich-detail .detail-time { margin-bottom: 4px; display: block; color: var(--muted); font-size: var(--fs-meta); }
+  .rich-rest { min-height: 380px; display: grid; align-content: center; justify-items: start; gap: 12px; }
+  .rich-rest .empty-mark { width: 56px; height: 56px; background: var(--morning); color: var(--forest); }
+  .rich-rest h2 { font-size: 32px; }
+  .rich-rest .empty-note { color: var(--muted); }
+  .rich-rest .empty-summary { margin-top: 10px; }
+  @keyframes unfold { from { opacity: 0; transform: translateY(-12px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @media (prefers-color-scheme: dark) {
+    .rich { --forest: color-mix(in srgb, var(--logo-bg) 58%, var(--ok)); --cta-ink: var(--console-bg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rich-result[open]:not([data-still]) .rich-detail { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="screen rich" data-variant="rich"></main>
+</body>
+</html>

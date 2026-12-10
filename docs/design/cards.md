@@ -10,10 +10,22 @@
 
 [一頁畫面稿](cards.html) · [有卡等著](cards-waiting.png) · [展開一張](cards-expanded.png) · [沒有待辦](cards-empty.png)。畫面稿用改寫案例，核准是目標畫面，不是首輪試做。
 
+## 三個畫面稿
+
+S24 上原版的「可口程度」是 4.5／10。收件匣的骨架不換，只比同一封草稿、三則回條和同一個空態，看看哪一種會想打開。三版都可以用 `?state=waiting`、`?state=expanded`、`?state=empty` 直接看狀態。
+
+| 畫面 | 刻意放寬的慣例 | 手感與代價 |
+|---|---|---|
+| [V1 Feed](cards-v1.html) · [首屏](cards-v1-waiting.png) · [滑動中](cards-v1-gesture-1.png) · [下一張](cards-v1-gesture-2.png) | 不做密列表：放大首字方塊、標題和整塊 Bot 色面；色面是識別區，不是側邊線 | 垂直滑或按箭頭換卡，核准與先不寄在拇指邊；專注一件事，但比較多件要多滑。滑到尾端不算核准，也不能蓋掉還待決定的事 |
+| [V2 Stack](cards-v2.html) · [首屏](cards-v2-waiting.png) · [飛出](cards-v2-gesture-1.png) · [下一張上來](cards-v2-gesture-2.png) | 容許三層卡紙和顯眼倒數；空態多一個落下的勾與短回條，不只一行字 | 點核准，前一張飛開、後一張接上；倒數的是還沒看完的卡，不是成功送達。模擬核准後仍明寫尚未寄出 |
+| [V3 Rich list](cards-v3.html) · [首屏](cards-v3-waiting.png) | 列加高、給色籤與早安摘要，比原本的列表更鬆；仍不加列表外框 | 用 App 現成像素頭像做辨識，點開時原列不移、來源彈一下；全貌最好掃，但不如前兩版專注 |
+
+畫面稿沒裝 Motion。真做時 V1 滑動仍讓同一段 rAF 管拖曳與回位；不把位置交給第二套。若 V2 的前後卡進出，或 V3 的單段彈簧難以用 CSS 維護，才評估 `m` ＋ `LazyMotion` ＋ `domAnimation`，只讓它接手那些節點的 `transform`／`opacity`，不加 `domMax`、`layoutId`、滾動動效或循環。用 [Motion 的功能包尺寸](https://motion.dev/docs/react-reduce-bundle-size)做預估，實際分包和 S24 trace 要量過再決定。
+
 ## 互動
 
 - **有回應，不自己動。** 點卡片時標題留在原位，版面一次定位，證據在原列下方短短淡入、位移，不讓列表抽動。核准按下有很小的回彈，送達以回條為準，不把按下或震動當成寄出。「今天沒事」等最後一件處理完才淡入；本來就空，打開直接顯示。首版不做滑動；若值得試，只讓滑動收起已處理的回條，不用手勢寄信或送件，也不取代可點的操作。
-- **不加 Motion。** 借它的連續感，不用 `layoutId` 或彈簧庫。點按與淡入只用短的 CSS `opacity`／`transform`，無循環、無裝飾，串流、捲動中不播放，減少動態設定下直接切換。真要做拖曳，由手指和同一段 `requestAnimationFrame` 接手回彈，不用 CSS／WAAPI 接棒；[iPhone 上 WebKit 會留下過時的 transform](../../.pi/skills/css/SKILL.md#L75)。照 [DESIGN.md:126](../../DESIGN.md#L126)，工作只用靜止黃點。
+- **首步不加 Motion。** 借它的連續感，不用 `layoutId` 或彈簧庫。點按與淡入只用短的 CSS `opacity`／`transform`，無循環、無裝飾，串流、捲動中不播放，減少動態設定下直接切換。真要做拖曳，由手指和同一段 `requestAnimationFrame` 接手回彈，不用 CSS／WAAPI 接棒；[iPhone 上 WebKit 會留下過時的 transform](../../.pi/skills/css/SKILL.md#L75)。照 [DESIGN.md:126](../../DESIGN.md#L126)，工作只用靜止黃點。
 - **效能。** 實作在 S24 120 Hz 用 [`test/perf/run.ts`](../../test/perf/run.ts) 跑改動前、後的 `scroll`、`stream`、`streamscroll`、`typing`、`panel` 各 5 次（有逐幀動畫）；比中位漏幀率與掉 vsync。現有場景只量對話／側欄，另用同套 trace 量收件匣展開、核准回饋、空態切換各 5 次，對照關動畫的同一版；若加滑動也量，並在 iPhone 驗證放手又接回不卡在半途。現在只畫了手機尺寸的 3 幀：[收起](cards-waiting.png) → [淡入中](cards-opening.png) → [展開](cards-expanded.png)，不是實機數據。
 
 ## 形狀
