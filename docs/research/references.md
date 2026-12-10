@@ -23,10 +23,15 @@
 
 市場調研也用這個角度讀別人的產品：找使用者覺得「被幫到」和「想放棄」的時刻（Duet、Dots 的評測見 2026-11-18 的調研：最被稱讚的是抓到兩個 App 之間被漏掉的事；最傷的是誤判急不急、說了不重要還一直提、漏掉真正重要的）。
 
+## 打開不用補進度
+
+2026-12-10，使用者拿 YouTube 的「挑一個」和 TikTok 的「往下滑」比 pi：隔一週再開，不想先想起進度、打字交代、再查做對沒。借的是零前情就能行動，不借無限動態。求職對話的案例也顯示，少打字還不夠：已核准和真的寄出要分開，沒查到和沒發生也要分開。見[收件匣設計](../design/cards.md)。
+
 ## 參考
 
 | 參考 | 是什麼 | 學到的 | 對 pi mobile 的決定 |
 |---|---|---|---|
+| [Motion](https://motion.dev/)（2026-12-10，使用者：「讓 UI 有些互動，些許可能讓我對 pi-mobile 能夠提起興致」；讀官方文件，未導入） | 原 Framer Motion，MIT；React 的 springs、元素跨版面銜接、tap／drag。 [官方尺寸](https://motion.dev/docs/react-reduce-bundle-size)：`m` ＋ `LazyMotion` 初始約 5 KB，非加完功能的體積；功能可延後載入，`domAnimation` 約 +24 KB（動畫、tap），`domMax` 約 +38 KB（另含 drag、layout） | 借點開同一張卡仍認得它、按下立刻有回應；不借滾動／背景編舞，也不讓動效冒充成功 | [收件匣](../design/cards.md#互動)先用 CSS 的 `opacity`／`transform`；如果將來加拖曳，沿用同一位置 owner 和 rAF 收尾，不讓第二套引擎接手 |
 | Lazy errands research（2026-11-15，使用者提供 `.errands-research.md`） | 把訂票、讀訊息、訂餐拆成畫面與模型往返成本 | 已知路徑應在原生一次做完；目標在每步執行時找，觀察和等待都屬於目標 display | 已實作 #1、#2、#4、#5 與預覽 `note`（模擬器 Settings 7 步 5.8–6.0 秒、主螢幕焦點留在 display 0；`dialog/modal` 為 heuristic，未測真實交易 App；詳細報告在 git 歷史）；#3 安全閘另做 |
 | 使用者提供的 in-process XCTest probe（2026-11-15） | `.probe/PiXCT.m`、`ProbeApp.swift`：同一支 iPhone 上，不經 VPN / WDA 的 session、snapshot、touch、中文輸入、PNG 和背景音訊 | developer frameworks 需要 DDI 與 runpaths；snapshot 不要取 AX children；通知 shim 的參數要保留 raw ABI，不能把 scalar 當 `id`；audio source callback 不能繼承 MainActor | iOS OSS 的 private API 收在 `ios/AgentScreen/InProcess.m`，Swift plugin 負責 contract 和有限期的音訊保活；上架版不載入，生命週期見 [background-screen.md](../design/background-screen.md) |
 | scrcpy（背景螢幕預覽，2026-11-15） | 使用者指定的 Android 螢幕串流做法：MediaCodec 從輸入 `Surface` 編成 H.264，再解碼到輸出 `Surface` | 不把每幀變成 Bitmap，也不經 WebView；只在觀看時建立 encoder，靜止畫面不重複編碼 | 已在 API 36 模擬器實作。直接把小 `Surface` 接到全尺寸 virtual display 會裁切，改用等比例 density 的低解析度 display；量測與限制見 [background-screen.md](../design/background-screen.md) |
