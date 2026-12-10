@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- why: D3 The Morning Dispatch draws from Monocle, newspaper folios, and two-ink woodcuts; keep the provenance with the standalone HTML, off the mock screen. -->
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f5ee">
+<title>收件匣 · The Morning Dispatch</title>
+<script src="cards-directions.js" defer></script>
+<style>
+  :root { color-scheme:light; --paper:#f7f5ee; --ink:#202720; --rust:#a52b23; --green:#263d34; --line:#c2bfaf; font-family:"Songti TC","Noto Serif TC","Noto Serif CJK TC",Georgia,serif; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; background:#e3e1d7; color:var(--ink); }
+  main { width:min(100%,440px); min-height:100dvh; margin:auto; padding:19px 18px 24px; background:var(--paper); }
+  h1,h2,p,blockquote,figure { margin:0; } button { font:inherit; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--rust); outline-offset:3px; }
+  .top { display:grid; grid-template-columns:1fr auto 1fr; align-items:baseline; border-block:3px double var(--green); padding:5px 0; }
+  .top span,.top time { font:600 9px/1.3 ui-monospace,monospace; letter-spacing:.12em; color:var(--green); }
+  .top b { font:italic 750 14px/1.05 Georgia,serif; letter-spacing:.13em; }
+  .top time { text-align:right; }
+  .heading { display:flex; align-items:end; justify-content:space-between; margin:12px 0 9px; gap:12px; }
+  h1 { font-size:clamp(43px,13vw,55px); font-weight:850; letter-spacing:-.085em; color:var(--green); line-height:1; }
+  .heading p { color:var(--rust); font:800 11px/1.2 system-ui,sans-serif; padding-bottom:4px; }
+  .print { position:relative; height:108px; background:#263e35; overflow:hidden; margin-bottom:10px; }
+  .print svg { display:block; width:100%; height:100%; }
+  .print figcaption { position:absolute; bottom:6px; left:8px; color:#f7edcf; font:700 9px/1 Georgia,serif; letter-spacing:.16em; }
+  .task h2 { font-size:22px; line-height:1.2; letter-spacing:-.055em; font-weight:850; }
+  .recipient { color:#575648; font-size:11px; margin-top:5px; }
+  .draft { border-left:3px solid var(--rust); padding:4px 8px 4px 10px; margin:10px 0 9px; color:#414638; background:#e9e3d480; line-height:1.42; font-size:14px; }
+  .draft p + p { margin-top:3px; }
+  .actions { display:flex; justify-content:space-between; gap:10px; }
+  .actions button { min-height:46px; min-width:106px; padding:0 14px; border:1px solid var(--green); font:700 13px/1 Georgia,"Noto Serif TC",serif; }
+  .skip { background:none; color:var(--green); }
+  .approve { background:var(--rust); color:#fff9ea; border-color:var(--rust); }
+  .approve:active { background:var(--green); }
+  .feedback { border-block:1px solid var(--rust); color:var(--rust); min-height:46px; display:grid; align-items:center; font-weight:850; animation:ink .42s ease-out both; }
+  .results-area { margin-top:14px; border-top:3px double var(--green); }
+  .section-head { display:flex; justify-content:space-between; align-items:baseline; margin-block:6px 3px; font-weight:850; color:var(--green); }
+  .section-head small { color:var(--rust); font:800 9px/1 Georgia,serif; letter-spacing:.11em; }
+  .result { border-bottom:1px solid var(--line); }
+  .receipt { width:100%; min-height:52px; color:var(--ink); background:none; border:0; text-align:left; display:grid; grid-template-columns:27px minmax(0,1fr) auto 12px; align-items:center; gap:6px; padding:3px 0; touch-action:pan-y; }
+  .receipt-icon { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:#e7e1ce; color:var(--green); }
+  .receipt-icon svg { width:13px; height:13px; }
+  .receipt-copy strong,.receipt-copy small { display:block; }
+  .receipt-copy strong { font-size:14px; font-weight:850; }
+  .receipt-copy small { color:#59594b; font-size:11px; margin-top:3px; }
+  .receipt time { color:var(--rust); font:700 10px/1 Georgia,serif; }
+  .receipt-arrow svg { width:12px; color:var(--green); }
+  .receipt[aria-expanded="true"] .receipt-arrow { transform:rotate(90deg); }
+  .evidence { margin:0 0 8px 32px; padding:7px 9px; border-left:2px solid var(--rust); background:#e9e3d480; font-size:12px; line-height:1.56; animation:ink .35s ease-out both; }
+  .empty { padding:46px 9px 0; text-align:center; display:grid; justify-items:center; gap:13px; animation:ink .68s ease-out both; }
+  .empty-art { width:190px; height:143px; border:3px double var(--green); display:grid; place-items:center; color:var(--paper); background:repeating-linear-gradient(-35deg,#3b5146 0 1px,#263d34 1px 5px); }
+  .empty-art span { display:grid; place-items:center; width:84px; height:84px; border:2px solid #ebe2bd; border-radius:50%; font:700 63px/1 Georgia,serif; }
+  .empty h2 { color:var(--green); font-size:39px; letter-spacing:-.06em; }
+  .empty small { color:var(--rust); }
+  .summary { border-top:3px double var(--green); padding-top:8px; color:#404636; font-size:14px; line-height:1.55; }
+  @keyframes ink { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<main data-theme="d3">
+  <header class="top"><span>NO. 01</span><b>PI DISPATCH</b><time>09:41</time></header>
+  <div class="heading"><h1>收件匣</h1><p data-work>一件待你決定</p></div>
+  <figure class="print" data-work>
+    <svg viewBox="0 0 324 109" preserveAspectRatio="xMidYMid slice" role="img" aria-label="雲石科技的虛構建築版畫"><defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0v4" stroke="#f5e6bf" stroke-width=".8" opacity=".65"/></pattern><pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".5" fill="#e9ddb8" opacity=".7"/></pattern></defs>
+    <path d="M0 0h324v109H0z" fill="#284137"/><path d="M0 0h324v109H0z" fill="url(#dots)"/><circle cx="245" cy="37" r="29" fill="#b14436"/><circle cx="245" cy="37" r="32" stroke="#e8b78f" stroke-width=".6" fill="none"/>
+    <path d="m53 104 54-40 38 17 45-25 26 16 34-13 27 13 47-26v63H34Z" fill="#839178" stroke="#e8d9af" stroke-width=".7"/>
+    <path d="M68 106V75l36-15V42l38-17 48 21v61Z" fill="#e0d1a1" stroke="#182d26" stroke-width="2"/><path d="m107 61 35-17v61H75V78z" fill="url(#hatch)" stroke="#244136"/><path d="m142 25 48 21v62h-48z" fill="#8d9273"/><path d="m142 25 48 21v62h-48z" fill="url(#hatch)" stroke="#273f32" stroke-width="1.1"/>
+    <path d="M153 43v63m9-60v60m10-56v56m9-53v53M104 42l38 17 48-13m-86 9 38 17 48-13m-48 25 48-13m-48 27 48-14M82 82v20m9-26v26m9-29v29m9-33v33m9-36v36m9-40v40" fill="none" stroke="#22382e" stroke-width="1.2"/>
+    <path d="M0 102c49-5 47-15 71-11v18H0Zm202 7c28-24 86-19 122-35v35Z" fill="#22382e"/><path d="M2 105h65m153-1 104-13m-89 17 89-11" stroke="#d8c5a1" stroke-width=".8" opacity=".5"/>
+    <path d="m24 36 13-1 9 6 10-8 12 1m2-13 10 2 5 4 8-5 6 1" stroke="#e0d1a1" stroke-width="1.1" fill="none"/></svg>
+    <figcaption>雲石科技／面談邀請</figcaption>
+  </figure>
+  <div class="stage" data-work><article class="task"><h2 data-title></h2><p class="recipient" data-recipient></p><blockquote class="draft" data-draft></blockquote><div class="actions"><button class="skip" type="button" data-choice="skip">先不寄</button><button class="approve" type="button" data-choice="approve">核准寄出</button></div><p class="feedback" role="status" hidden></p></article></div>
+  <section class="results-area" data-work><div class="section-head">pi 已處理 <small>THE BRIEF</small></div><div class="results"></div></section>
+  <section class="empty" hidden><div class="empty-art" aria-hidden="true"><span>✓</span></div><h2>今天沒事</h2><small>09:10 已查信箱與待辦</small><div class="summary" data-empty-summary></div></section>
+</main>
+</body>
+</html>

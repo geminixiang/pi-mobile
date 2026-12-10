@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- why: D4 Aurora Observatory draws from iOS materials, visionOS, and long-exposure aurora photography; keep the provenance with the standalone HTML, off the mock screen. -->
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#262159">
+<title>收件匣 · Aurora Observatory</title>
+<script src="cards-directions.js" defer></script>
+<style>
+  :root { color-scheme:dark; --ink:#fffaff; --mist:#e6e4fa; --night:#1b1749; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang TC","Noto Sans TC",sans-serif; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; background:#17123c; color:var(--ink); }
+  h1,h2,p,blockquote { margin:0; } button { font:inherit; cursor:pointer; }
+  :focus-visible { outline:2px solid #fff; outline-offset:3px; }
+  main { width:min(100%,440px); min-height:100dvh; margin:auto; padding:21px 16px 29px; position:relative; isolation:isolate; overflow:clip; background:#20194c; }
+  .aurora { position:absolute; z-index:-2; inset:-58px -80px -56px; pointer-events:none; transform:translate3d(0,var(--drift,0),0); background:radial-gradient(ellipse at 9% 20%,#36d5f0 0,transparent 25%),radial-gradient(ellipse at 85% 17%,#ff95e1 0,transparent 30%),radial-gradient(ellipse at 84% 69%,#804af2 0,transparent 39%),radial-gradient(ellipse at 8% 68%,#4065ee 0,transparent 43%),linear-gradient(159deg,#3e63d7 1%,#6356b5 33%,#201a53 69%,#371d68); }
+  .aurora::after { content:""; position:absolute; inset:32px; background-image:radial-gradient(#fff7 1px,transparent 1px); background-size:26px 25px; mask-image:linear-gradient(#000,transparent 75%); }
+  .top { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:620; text-shadow:0 1px 5px #301e90; padding:0 6px; }
+  .brand { display:flex; gap:7px; align-items:center; }
+  .brand span { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:#ffffff31; border:1px solid #fffa; backdrop-filter:blur(12px); }
+  .top time { font-variant-numeric:tabular-nums; }
+  .hero { position:relative; display:grid; align-content:center; min-height:125px; margin:6px 3px 9px; isolation:isolate; }
+  h1 { font-size:43px; font-weight:760; line-height:1.05; letter-spacing:-.065em; text-shadow:0 3px 22px #3a1d7b; }
+  .hero p { margin-top:8px; font-weight:600; color:#fff; font-size:13px; text-shadow:0 1px 9px #24133c; }
+  .halo { position:absolute; z-index:-1; right:8px; top:1px; width:121px; height:121px; border-radius:50%; background:radial-gradient(circle at 31% 26%,#ffffffd4,transparent 30%),radial-gradient(circle at 69% 72%,#fb99faac,transparent 56%),linear-gradient(153deg,#ddfaff7e,#a8a7ff68 45%,#4229b773); border:1px solid #fffb; box-shadow:inset 0 -11px 18px #341d9138,0 10px 26px #49329a82; display:grid; place-items:center; transform:translate3d(0,calc(var(--drift,0px) * -.6),0) rotate(-14deg); }
+  .halo svg { filter:drop-shadow(0 2px 5px #54149991); }
+  .task { border:1px solid #ffffff7a; border-top-color:#ffffffc8; border-radius:27px; padding:13px; background:linear-gradient(150deg,#322a6eb0,#473981b8 75%); box-shadow:0 18px 40px #0b103f73,inset 0 1px 2px #fff3; backdrop-filter:blur(21px) saturate(1.55); }
+  .label { display:inline-flex; font-size:11px; font-weight:680; margin-bottom:8px; padding:4px 9px; background:#ffe3fa53; border-radius:999px; border:1px solid #f7d8ff63; }
+  .task h2 { font-size:21px; line-height:1.23; font-weight:730; letter-spacing:-.045em; }
+  .recipient { color:var(--mist); font-size:12px; margin-top:4px; }
+  .draft { margin:10px 0; padding:8px 10px; font-size:13px; line-height:1.45; background:#1612444d; border-radius:12px; border:1px solid #fff2; }
+  .draft p + p { margin-top:4px; }
+  .actions { display:grid; grid-template-columns:1fr 1.52fr; gap:7px; }
+  .actions button { min-height:46px; border:1px solid #ffffff8a; border-radius:999px; font-weight:710; font-size:14px; }
+  .actions .skip { background:#fff2; color:var(--ink); }
+  .actions .approve { background:linear-gradient(175deg,#f9f3ff,#badbff); color:#28204d; box-shadow:inset 0 1px 2px white,0 4px 12px #acaaff73; }
+  .actions button:active { transform:scale(.96); }
+  .feedback { min-height:46px; background:linear-gradient(105deg,#aed5ff56,#eab1ff54); border-radius:999px; border:1px solid #ffffff7a; display:grid; align-items:center; padding:0 12px; font-size:14px; font-weight:680; animation:clear .36s cubic-bezier(.18,1.4,.4,1) both; }
+  .results-area { margin-top:17px; }
+  .section-head { color:#fff; text-shadow:0 1px 4px #271376; font-size:13px; font-weight:690; padding:0 6px 7px; }
+  .result { margin-bottom:7px; border-radius:17px; border:1px solid #fff6; background:linear-gradient(140deg,#38296d99,#4d379e9c); box-shadow:0 7px 16px #100c462e,inset 0 1px #fff2; backdrop-filter:blur(13px) saturate(1.4); }
+  .receipt { color:var(--ink); background:none; border:0; min-height:53px; width:100%; padding:6px 9px; text-align:left; display:grid; grid-template-columns:30px minmax(0,1fr) auto 11px; align-items:center; gap:8px; border-radius:17px; }
+  .receipt-icon { display:grid; place-items:center; width:30px; height:30px; border:1px solid #fff4; border-radius:10px; background:#f1ecff29; }
+  .receipt-icon svg { width:16px; height:16px; }
+  .receipt-copy strong,.receipt-copy small { display:block; }
+  .receipt-copy strong { font-size:13px; font-weight:670; }
+  .receipt-copy small { font-size:11px; color:var(--mist); margin-top:3px; }
+  .receipt time { color:var(--mist); font-size:10px; font-variant-numeric:tabular-nums; }
+  .receipt-arrow svg { width:13px; height:13px; }
+  dialog { border:0; color:var(--ink); background:none; margin:0; padding:0; position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; }
+  dialog[open] { display:grid; align-items:end; justify-items:center; }
+  dialog::backdrop { background:#17193864; backdrop-filter:blur(10px); }
+  .glass-sheet { --pull:0px; transform:translateY(var(--pull)); width:min(100%,440px); padding:0 23px 42px; border-radius:33px 33px 0 0; background:linear-gradient(155deg,#524989e8 0%,#3a2b72f2 62%,#242055); border:1px solid #fff8; box-shadow:0 -20px 52px #18144773; backdrop-filter:blur(24px) saturate(1.4); }
+  .grab { min-height:46px; touch-action:none; display:grid; place-items:center; }
+  .grab span { width:46px; height:5px; border-radius:999px; background:#fff8; }
+  .sheet-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .sheet-head h2 { font-size:23px; }
+  .sheet-close { width:46px; height:46px; display:grid; place-items:center; flex:none; border:1px solid #fffa; border-radius:50%; background:#fff2; color:var(--ink); }
+  .sheet-details { margin-top:12px; display:grid; gap:8px; font-size:15px; line-height:1.5; }
+  .glass-source-meta { color:var(--mist); padding-bottom:7px; }
+  .empty { min-height:490px; padding:35px 8px 24px; display:grid; align-content:center; justify-items:center; text-align:center; gap:13px; }
+  .pearl { width:143px; height:143px; display:grid; place-items:center; border-radius:50%; border:1px solid #fffa; font-size:82px; background:radial-gradient(circle at 26% 18%,#fff9 0,transparent 35%),linear-gradient(141deg,#87e3ffb7,#a275e897 57%,#ed8cd2b0); box-shadow:0 9px 43px #c2b1ffac,inset 0 -14px 30px #5938a76a; backdrop-filter:blur(20px); animation:clear .75s cubic-bezier(.18,1.38,.38,1) both; }
+  .empty h2 { font-size:41px; letter-spacing:-.05em; font-weight:760; }
+  .empty small { color:var(--mist); }
+  .summary { margin-top:4px; padding:10px 16px; border:1px solid #fff6; border-radius:21px; background:#241d64a6; color:var(--mist); backdrop-filter:blur(16px); font-size:14px; line-height:1.55; }
+  ::view-transition-group(glass-proof) { animation-duration:.42s; animation-timing-function:cubic-bezier(.2,.86,.22,1); }
+  @keyframes clear { from { opacity:0; transform:scale(.87) translateY(9px); } to { opacity:1; transform:scale(1) translateY(0); } }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<main data-theme="d4">
+  <div class="aurora" aria-hidden="true"></div>
+  <header class="top"><div class="brand"><span aria-hidden="true">π</span> pi mobile</div><time>09:41</time></header>
+  <div class="hero"><div class="halo" aria-hidden="true"><svg viewBox="0 0 64 64" width="61" height="61" fill="none"><path d="M8 28 58 8 43 56 29 37 8 28Z" fill="#fcfdffca" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/><path d="m29 37 29-29-21 33" fill="#ae93e475" stroke="#fff" stroke-width="1.1"/></svg></div><h1>收件匣</h1><p data-work>一封回信等你 · 三件回條</p></div>
+  <div class="stage" data-work><article class="task"><span class="label">待你決定</span><h2 data-title></h2><p class="recipient" data-recipient></p><blockquote class="draft" data-draft></blockquote><div class="actions"><button class="skip" type="button" data-choice="skip">先不寄</button><button class="approve" type="button" data-choice="approve">核准寄出</button></div><p class="feedback" role="status" hidden></p></article></div>
+  <section class="results-area" data-work><div class="section-head">pi 已處理</div><div class="results"></div></section>
+  <section class="empty" hidden><div class="pearl" aria-hidden="true">✓</div><h2>今天沒事</h2><small>09:10 已查信箱與待辦</small><div class="summary" data-empty-summary></div></section>
+  <dialog aria-labelledby="glass-title"><section class="glass-sheet"><div class="grab" aria-hidden="true"><span></span></div><header class="sheet-head"><h2 id="glass-title"></h2><button type="button" class="sheet-close" aria-label="關閉來源"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div class="sheet-details"></div></section></dialog>
+</main>
+</body>
+</html>

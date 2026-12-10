@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- why: D2 Punchcard Arcade draws from Arc, Duolingo, and offset-print arcade flyers; keep the provenance with the standalone HTML, off the mock screen. -->
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3523bd">
+<title>收件匣 · Punchcard Arcade</title>
+<script src="cards-directions.js" defer></script>
+<style>
+  :root { color-scheme:light; --bg:#3523bd; --ink:#211249; --lime:#dfff55; --pink:#ff84ba; --cream:#fff4cd; font-family:"Arial Rounded MT Bold","PingFang TC","Noto Sans TC",sans-serif; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; background:#23117d; }
+  h1,h2,p,blockquote { margin:0; } button { font:inherit; cursor:pointer; }
+  :focus-visible { outline:3px dashed #1a0670; outline-offset:3px; }
+  main { width:min(100%,440px); min-height:100dvh; margin:auto; position:relative; isolation:isolate; overflow:clip; padding:17px 17px 32px; background:var(--bg); color:var(--ink); }
+  main::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:radial-gradient(#a8a3ff66 1px,transparent 1px); background-size:12px 12px; mask-image:linear-gradient(black,transparent 74%); }
+  .top { display:flex; justify-content:space-between; align-items:center; color:#fff5cb; font:900 12px/1 system-ui,sans-serif; }
+  .top .wordmark { font:950 18px/1 system-ui,sans-serif; letter-spacing:-.09em; background:var(--lime); color:#231161; padding:5px 8px; border:2px solid #211249; border-radius:9px; box-shadow:2px 2px #211249; transform:rotate(-5deg); }
+  .hero { display:grid; grid-template-columns:1fr 119px; min-height:125px; align-items:center; gap:6px; color:#fff3c7; margin:6px 0 12px; }
+  h1 { font-size:clamp(38px,13vw,49px); letter-spacing:-.08em; font-weight:950; line-height:1; white-space:nowrap; text-shadow:3px 4px #1c0b56; }
+  .hero p { font-size:13px; font-weight:800; margin-top:10px; }
+  .mascot { width:124px; height:116px; overflow:visible; filter:drop-shadow(4px 6px #201250); transform:rotate(7deg); }
+  .stage { position:relative; isolation:isolate; }
+  .task { position:relative; z-index:1; padding:13px 13px 12px; border:2px solid var(--ink); border-radius:22px; background:var(--cream); box-shadow:5px 6px var(--ink); transform:rotate(-1deg); }
+  .badge { display:inline-block; padding:4px 8px; color:#2f1951; background:var(--lime); border:1.5px solid var(--ink); border-radius:8px; font-size:11px; font-weight:900; transform:rotate(-4deg); margin-bottom:7px; }
+  h2 { font-size:21px; font-weight:950; letter-spacing:-.05em; line-height:1.28; }
+  .recipient { margin-top:4px; color:#633b67; font-size:12px; font-weight:750; }
+  .draft { margin:9px 0; padding:7px 8px; background:#ffdfad; border-radius:10px; font-size:13px; line-height:1.42; }
+  .draft p + p { margin-top:3px; }
+  .actions { display:grid; grid-template-columns:1fr 1.53fr; gap:7px; }
+  .actions button { min-height:46px; color:var(--ink); border:2px solid var(--ink); border-radius:12px; box-shadow:2px 3px var(--ink); font-size:14px; font-weight:900; transition:transform .28s cubic-bezier(.16,1.7,.45,1); }
+  .actions button:active { transform:translateY(3px) scale(.96); }
+  .skip { background:#fff9ed; }
+  .approve { background:var(--pink); }
+  .feedback { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .bounce-receipt { position:absolute; inset:0; background:#dfff55; border:2px solid var(--ink); border-radius:22px; text-align:center; box-shadow:5px 6px var(--ink); display:grid; place-content:center; gap:9px; overflow:clip; isolation:isolate; }
+  .bounce-receipt strong { font-size:36px; font-weight:950; display:block; letter-spacing:-.07em; }
+  .bounce-receipt p { font-size:16px; font-weight:800; }
+  .bounce-receipt .burst { position:absolute; width:14px; height:14px; top:46%; left:48%; background:var(--tone); z-index:-1; }
+  .stage[data-phase="done"] .task { visibility:hidden; }
+  .stage[data-phase="moving"] .bounce-receipt .burst,.stage[data-phase="done"] .bounce-receipt .burst { animation:burst .62s cubic-bezier(.16,.9,.26,1) both; }
+  .burst:nth-child(1) { --x:-92px; --y:-62px; --tone:#ff6b61; }
+  .burst:nth-child(2) { --x:95px; --y:-63px; --tone:#5e39ee; border-radius:50%; }
+  .burst:nth-child(3) { --x:-72px; --y:71px; --tone:#5e39ee; border-radius:50%; }
+  .burst:nth-child(4) { --x:88px; --y:61px; --tone:#ff6b61; }
+  .burst:nth-child(5) { --x:-124px; --y:6px; --tone:#ff84ba; }
+  .burst:nth-child(6) { --x:125px; --y:6px; --tone:#ff84ba; }
+  .results-area { margin-top:21px; }
+  .section-head { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:900; color:#fff3c7; margin-bottom:9px; }
+  .section-head::after { content:""; flex:1; border-top:2px dashed #ded5ff8c; }
+  .result { --tile:#fff4c9; margin-bottom:8px; border:2px solid var(--ink); border-radius:14px; background:var(--tile); box-shadow:3px 3px var(--ink); }
+  .result-calendar { --tile:#fce786; }
+  .result-spark { --tile:#c0e8ff; }
+  .result-mail { --tile:#ffb6d8; }
+  .receipt { width:100%; min-height:54px; padding:4px 7px; border:0; border-radius:12px; background:none; color:var(--ink); text-align:left; display:grid; grid-template-columns:31px minmax(0,1fr) auto 10px; align-items:center; gap:7px; touch-action:pan-y; }
+  .receipt-icon { display:grid; place-items:center; border-radius:9px; background:#fff9e8; border:1.5px solid var(--ink); width:30px; height:30px; rotate:-6deg; }
+  .receipt-icon svg { width:16px; height:16px; }
+  .receipt-copy strong,.receipt-copy small { display:block; }
+  .receipt-copy strong { font-size:13px; font-weight:930; }
+  .receipt-copy small { font-size:11px; font-weight:600; margin-top:3px; }
+  .receipt time { font:800 10px/1 ui-monospace,monospace; }
+  .receipt-arrow svg { width:12px; height:12px; }
+  .receipt[aria-expanded="true"] .receipt-arrow { transform:rotate(90deg); }
+  .evidence { padding:6px 10px 11px 45px; font-size:12px; line-height:1.5; animation:pop .36s cubic-bezier(.16,1.6,.35,1) both; }
+  .empty { min-height:466px; padding-top:50px; display:grid; align-content:start; justify-items:center; gap:12px; text-align:center; }
+  .trophy { width:138px; height:138px; display:grid; place-items:center; border-radius:42% 37% 43% 35%; border:3px solid var(--ink); background:var(--lime); box-shadow:8px 9px var(--ink); rotate:-8deg; font-size:86px; font-weight:950; animation:pop .54s cubic-bezier(.16,1.6,.35,1) both; }
+  .empty h2 { color:#fff3cd; font-size:43px; margin-top:9px; text-shadow:4px 4px var(--ink); }
+  .empty small { color:#fff2c9; font-weight:750; }
+  .summary { color:#231249; background:var(--pink); border:2px solid var(--ink); border-radius:14px; padding:9px 16px; font-size:14px; font-weight:800; line-height:1.55; box-shadow:4px 4px var(--ink); }
+  @keyframes pop { from { opacity:0; transform:translateY(9px) scale(.85); } to { opacity:1; transform:translateY(0) scale(1); } }
+  @keyframes burst { from { opacity:0; transform:scale(.6); } 38% { opacity:1; } to { opacity:0; transform:translate(var(--x),var(--y)) rotate(180deg); } }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<main data-theme="d2">
+  <header class="top"><span class="wordmark">pi!</span><time>09:41</time></header>
+  <div class="hero"><div><h1>收件匣</h1><p data-work>一封回信，三張回條</p></div>
+    <svg class="mascot" viewBox="0 0 126 113" aria-label="信封角色" role="img"><g stroke="#211249" stroke-width="3" stroke-linejoin="round"><path d="M16 51 66 15l46 38-13 43H27Z" fill="#ff8acc"/><path d="M33 50 37 10h61l-4 63H43z" fill="#dfff55"/><path d="M10 48h107v49a9 9 0 0 1-9 9H19a9 9 0 0 1-9-9Z" fill="#ffbf4b"/><path d="m11 49 52 37 54-37M11 102l38-29m67 30L78 75" fill="none"/><ellipse cx="54" cy="43" rx="9" ry="14" fill="#fff9e1"/><ellipse cx="77" cy="43" rx="9" ry="14" fill="#fff9e1"/><ellipse cx="57" cy="46" rx="2.2" ry="4.1" fill="#211249"/><ellipse cx="79" cy="46" rx="2.2" ry="4.1" fill="#211249"/><path d="m118 8 2 7 7 3-7 3-2 7-2-7-7-3 7-3Z" fill="#fff4cd"/></g></svg>
+  </div>
+  <div class="stage" data-work><article class="task"><span class="badge">待你決定</span><h2 data-title></h2><p class="recipient" data-recipient></p><blockquote class="draft" data-draft></blockquote><div class="actions"><button class="skip" type="button" data-choice="skip">先不寄</button><button class="approve" type="button" data-choice="approve">核准寄出</button></div><p class="feedback" role="status" hidden></p></article>
+    <div class="bounce-receipt" tabindex="-1" hidden><i class="burst"></i><i class="burst"></i><i class="burst"></i><i class="burst"></i><i class="burst"></i><i class="burst"></i><div><strong></strong><p></p></div></div>
+  </div>
+  <section class="results-area" data-work><div class="section-head">pi 已處理</div><div class="results"></div></section>
+  <section class="empty" hidden><div class="trophy" aria-hidden="true">✓</div><h2>今天沒事</h2><small>09:10 已查信箱與待辦</small><div class="summary" data-empty-summary></div></section>
+</main>
+</body>
+</html>
