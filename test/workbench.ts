@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { type Bench, benchOf, benchStep, emptyBench, FOLDER, fileKey, MAX_OPENED, pathOf } from "../src/workbench/bench.ts";
 import { layoutAt, WIDE_MIN_HEIGHT, WIDE_MIN_WIDTH } from "../src/workbench/layout.ts";
-import { rootOf, routeStep, tabOf, type Route } from "../src/app/route.ts";
+import { indigoStatusBar, rootOf, routeStep, tabOf, type Route } from "../src/app/route.ts";
 import { inViewNote, inViewPart, inViewPath } from "../src/agent/in-view.ts";
 import type { Element, Root } from "hast";
 import { type BlockMarks, changed, linesOf, markBlocks, partLabel } from "../src/workbench/changes.ts";
@@ -44,6 +44,9 @@ assert.equal(rootOf("workspace", false), undefined);
 assert.equal(tabOf("workspace"), "chat");
 assert.equal(rootOf("memory", true), "info");
 assert.equal(rootOf("memory", false), "info");
+
+for (const route of ["inbox", "bots", "info"] as const) assert.equal(indigoStatusBar(route), true, route);
+for (const route of ["chat", "workspace", "settings", "memory", undefined] as const) assert.equal(indigoStatusBar(route), false, route ?? "setup");
 
 const show = (bench: Bench, key: string, bot = "1") => benchStep(bench, { type: "show", bot, key });
 const close = (bench: Bench, key: string, bot = "1") => benchStep(bench, { type: "close", bot, key });

@@ -124,7 +124,7 @@
 .avatar-picker img { display: block; width: 100%; height: 100%; }
 .bot-info-page { min-height: 0; flex: 1; display: flex; flex-direction: column; }
 .bot-info-head {
-	background: linear-gradient(var(--bg) env(safe-area-inset-top), var(--candy-indigo) env(safe-area-inset-top));
+	background: var(--candy-indigo);
 	color: var(--candy-on-dark); position: static;
 	padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
 }

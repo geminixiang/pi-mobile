@@ -30,6 +30,10 @@ export function rootOf(route: Route, phone: boolean): "info" | "settings" | "wor
 	return route === "info" || route === "settings" ? route : undefined;
 }
 
+export function indigoStatusBar(route: Route | undefined): boolean {
+	return route === "inbox" || route === "bots" || route === "info";
+}
+
 export function tabOf(route: Route): Tab {
 	if (route === "inbox" || route === "chat" || route === "bots") return route;
 	return tabOf(PARENT[route]);

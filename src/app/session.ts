@@ -1,6 +1,6 @@
 import { avatarOf, type Bot } from "../agent/bots.ts";
 import { startModelList } from "../agent/available-models.ts";
-import { capacitorPlatform, capacitorStorage } from "./capacitor.ts";
+import { capacitorPlatform, capacitorStorage, setStatusBar } from "./capacitor.ts";
 import type { ConversationView } from "@earendil-works/pi-durable";
 import { AgentRuntime, type ConversationController, type ConversationId } from "../runtime/runtime.ts";
 import { away, inForeground, setWorking, stayAwakeFor } from "../keepAlive.ts";
@@ -21,7 +21,7 @@ import { sweepBotData } from "./bot-data.ts";
 import type { Notice } from "./chat/Chat.tsx";
 import type { SharedKind } from "./chat/suggestions.tsx";
 import { loadDraftText, offerFiles, saveDraftText } from "./chat/drafts.ts";
-import { routeStep, type Navigation, type Route } from "./route.ts";
+import { indigoStatusBar, routeStep, type Navigation, type Route } from "./route.ts";
 import { openAppStorage } from "./storage.ts";
 
 const LAST_BOT_KEY = "pi-mobile.lastBot";
@@ -73,7 +73,12 @@ let noticed = 0;
 let stopView: Cancel | undefined;
 
 function set(change: Partial<Session>): void {
-	const state = store.set((current) => ({ ...current, ...change }));
+	const previous = store.read();
+	const state = store.set({ ...previous, ...change });
+	if ("route" in change || "runtime" in change) {
+		const indigo = indigoStatusBar(state.runtime ? state.route : undefined);
+		if (indigo !== indigoStatusBar(previous.runtime ? previous.route : undefined)) setStatusBar(indigo);
+	}
 	// why: the device and perf scripts (test/device, test/perf) drive the app through these two globals
 	if ("runtime" in change || "controller" in change) Object.assign(globalThis, { piRuntime: state.runtime, piController: state.controller });
 }
