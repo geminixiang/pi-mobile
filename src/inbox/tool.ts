@@ -4,10 +4,8 @@ import { defineAppTool, text } from "../agent/tools/common.ts";
 import { CalendarReceipts } from "../calendar/receipts.ts";
 import { itemsOf } from "../items/items.ts";
 import { check } from "../parse.ts";
-import { BotSkillsDoc } from "../skills/skills.ts";
+import { BotSkillsDoc, PUBLISH_BRIEF_SKILL } from "../skills/skills.ts";
 import { BriefDoc, Cards } from "./brief.ts";
-
-const SKILL = "publish-brief";
 
 export const BriefExtension = defineExtension({
 	name: "inbox_brief",
@@ -19,7 +17,7 @@ export const BriefExtension = defineExtension({
 		parameters: Type.Object({ cards: Type.Unknown({ description: "Card proposals in the installed publish-brief skill's format." }) }, { additionalProperties: false }),
 		execute: async ({ cards }, api, context) => {
 			const skills = await api.snapshot(BotSkillsDoc, api.conversationId, context);
-			if (!skills?.skills.some((skill) => skill.name === SKILL)) throw new Error("This Bot does not have the publish-brief skill installed.");
+			if (!skills?.skills.some((skill) => skill.name === PUBLISH_BRIEF_SKILL)) throw new Error("This Bot does not have the publish-brief skill installed.");
 			const checked = check(Cards, cards, "回條");
 			if (!checked.ok) throw new Error(checked.problem);
 			if (new Set(checked.value.map((card) => card.key)).size !== checked.value.length) throw new Error("Card keys must be unique within a brief.");

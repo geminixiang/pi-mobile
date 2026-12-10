@@ -14,6 +14,7 @@ import databaseDesign from "./builtin/database-design/SKILL.md?raw";
 import daytimeCheck from "./builtin/daytime-check/SKILL.md?raw";
 import htmlPage from "./builtin/html-page/SKILL.md?raw";
 import morningBrief from "./builtin/morning-brief/SKILL.md?raw";
+import publishBrief from "./builtin/publish-brief/SKILL.md?raw";
 import spokenReport from "./builtin/spoken-report/SKILL.md?raw";
 import stockAnalysis from "./builtin/stock-analysis/SKILL.md?raw";
 
@@ -38,6 +39,10 @@ function fromSkillFile(file: string): Skill {
 const skillFile = (skill: Skill) => [FENCE, `name: ${skill.name}`, `description: ${skill.description}`, FENCE, "", skill.text].join("\n");
 
 const BUILT_IN: readonly Skill[] = [morningBrief, daytimeCheck, spokenReport, htmlPage, stockAnalysis, databaseDesign].map(fromSkillFile);
+const PUBLISH_BRIEF = fromSkillFile(publishBrief);
+export const PUBLISH_BRIEF_SKILL = PUBLISH_BRIEF.name;
+
+const availableSkills = (own: readonly Skill[]): readonly Skill[] => [...BUILT_IN, ...own.map((skill) => skill.name === PUBLISH_BRIEF_SKILL ? PUBLISH_BRIEF : skill)];
 
 const escaped = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
@@ -77,6 +82,17 @@ export class Skills {
 		for (const listener of this.#listeners) listener();
 	}
 
+	async setPublishBrief(bot: ConversationId, enabled: boolean): Promise<void> {
+		if (!enabled) return this.remove(bot, PUBLISH_BRIEF_SKILL);
+		await this.#harness.commit(async (tx) => {
+			const doc = await tx.doc(BotSkillsDoc, bot);
+			if (doc.skills.some((skill) => skill.name === PUBLISH_BRIEF_SKILL)) return;
+			if (doc.skills.length >= SKILL_LIMITS.count) throw new Error("技能已滿，請先刪除一項。");
+			doc.skills.push(PUBLISH_BRIEF);
+		}, BACKGROUND_CONTEXT);
+		this.changed();
+	}
+
 	async remove(bot: ConversationId, name: string): Promise<void> {
 		await this.#harness.commit(async (tx) => {
 			const doc = await tx.doc(BotSkillsDoc, bot);
@@ -97,7 +113,7 @@ export function createSkillsExtension(host: SkillsHost) {
 		parameters: Type.Object({ name: Type.String({ description: "A skill's name from available_skills" }) }),
 		execute: async (args, api, context) => {
 			const own = (await api.snapshot(BotSkillsDoc, api.conversationId, context))?.skills ?? [];
-			const skill = [...BUILT_IN, ...own].find((candidate) => candidate.name === args.name);
+			const skill = availableSkills(own).find((candidate) => candidate.name === args.name);
 			if (!skill) throw new Error(`no skill ${args.name}; available_skills lists them`);
 			return text(skillFile(skill));
 		},
@@ -119,7 +135,7 @@ export function createSkillsExtension(host: SkillsHost) {
 		execute: async (args, api, context) => {
 			if (host.unattended(api.conversationId)) throw new Error("This turn started from a schedule, not from the user: offer to save this skill the next time the user is here.");
 			if (!SKILL_NAME.test(args.name)) throw new Error("name must be lowercase letters and digits joined by single hyphens, at most 64 characters");
-			if (BUILT_IN.some((skill) => skill.name === args.name)) throw new Error(`${args.name} is a built-in skill; pick another name`);
+			if (args.name === PUBLISH_BRIEF_SKILL || BUILT_IN.some((skill) => skill.name === args.name)) throw new Error(`${args.name} is a built-in skill; pick another name`);
 			const saved = await api.commit(async (tx) => {
 				const doc = await tx.doc(BotSkillsDoc, api.conversationId);
 				const others = doc.skills.filter((skill) => skill.name !== args.name);
@@ -148,7 +164,7 @@ export function createSkillsExtension(host: SkillsHost) {
 					"Use read_skill to load a skill when the task matches its description. Skills you saved with the user are in the same list.",
 					"",
 					"<available_skills>",
-					...[...BUILT_IN, ...own].map((skill) => `  <skill>\n    <name>${escaped(skill.name)}</name>\n    <description>${escaped(skill.description)}</description>\n  </skill>`),
+					...availableSkills(own).map((skill) => `  <skill>\n    <name>${escaped(skill.name)}</name>\n    <description>${escaped(skill.description)}</description>\n  </skill>`),
 					"</available_skills>",
 				].join("\n");
 			}),

@@ -28,6 +28,7 @@
 | 參考 | 是什麼 | 學到的 | 對 pi mobile 的決定 |
 |---|---|---|---|
 | 使用者選定的糖果色 App 稿 A／B | A 的靛色、奶油與厚邊；B 的機器人與浮動導覽 | 標題列與主導覽固定，翻頁只換內容。按壓給觸感，回報的狀態不能靠動效代替 | 手機用收件匣／對話／Bot；沒有回條只寫「還沒有回條」。詳見 `DESIGN.md` |
+| 使用者核准的收件匣原型 | 問候、會反映來源缺口的機器人、首張奶油卡、彩色回條磚 | 打開就看待決定件數與草稿，不先讀對話。狀態只顯示有資料的欄位，沒有回條不等於查過 |
 | Lazy errands research（2026-11-15，使用者提供 `.errands-research.md`） | 把訂票、讀訊息、訂餐拆成畫面與模型往返成本 | 已知路徑應在原生一次做完；目標在每步執行時找，觀察和等待都屬於目標 display | 已實作 #1、#2、#4、#5 與預覽 `note`（模擬器 Settings 7 步 5.8–6.0 秒、主螢幕焦點留在 display 0；`dialog/modal` 為 heuristic，未測真實交易 App；詳細報告在 git 歷史）；#3 安全閘另做 |
 | 使用者提供的 in-process XCTest probe（2026-11-15） | `.probe/PiXCT.m`、`ProbeApp.swift`：同一支 iPhone 上，不經 VPN / WDA 的 session、snapshot、touch、中文輸入、PNG 和背景音訊 | developer frameworks 需要 DDI 與 runpaths；snapshot 不要取 AX children；通知 shim 的參數要保留 raw ABI，不能把 scalar 當 `id`；audio source callback 不能繼承 MainActor | iOS OSS 的 private API 收在 `ios/AgentScreen/InProcess.m`，Swift plugin 負責 contract 和有限期的音訊保活；上架版不載入，生命週期見 [background-screen.md](../design/background-screen.md) |
 | scrcpy（背景螢幕預覽，2026-11-15） | 使用者指定的 Android 螢幕串流做法：MediaCodec 從輸入 `Surface` 編成 H.264，再解碼到輸出 `Surface` | 不把每幀變成 Bitmap，也不經 WebView；只在觀看時建立 encoder，靜止畫面不重複編碼 | 已在 API 36 模擬器實作。直接把小 `Surface` 接到全尺寸 virtual display 會裁切，改用等比例 density 的低解析度 display；量測與限制見 [background-screen.md](../design/background-screen.md) |

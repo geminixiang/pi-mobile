@@ -9,12 +9,14 @@ const context = BACKGROUND_CONTEXT;
 
 export type Status = { label: string; text: string };
 type Evidence = { kind: "calendar"; record: CalendarReceipt } | { kind: "item"; record: Item };
-export type InboxCard = { bot: ConversationId; at: number; proposal: Proposal; statuses: readonly [Status, Status]; evidence: Evidence | undefined };
+export type InboxCard = { bot: ConversationId; at: number; proposal: Proposal; statuses: readonly Status[]; evidence: Evidence | undefined };
 
 const GAP = { partial: "部分未查", unchecked: "未查" };
 const ACTION = { send: "寄送", submit: "送件", approve: "核准" };
 const ITEM = { todo: "待處理", waiting: "等待回覆", done: "已結案" };
-const UNKNOWN = "未確認";
+export function gapOf(source: NonNullable<Proposal["sources"]>[number]): Status | undefined {
+	return source.kind === "source" && source.coverage ? { label: source.name, text: GAP[source.coverage] } : undefined;
+}
 
 function inboxOf(briefs: readonly PublishedBrief[], items: readonly Item[], receipts: ReadonlyMap<ConversationId, readonly CalendarReceipt[]>): InboxCard[] {
 	return briefs.toSorted((a, b) => b.publishedAt - a.publishedAt).flatMap(({ bot, publishedAt: at, cards }) =>
@@ -23,12 +25,12 @@ function inboxOf(briefs: readonly PublishedBrief[], items: readonly Item[], rece
 			const added = ref?.kind === "calendar" ? receipts.get(bot)?.find((record) => record.id === ref.id) : undefined;
 			const item = ref?.kind === "item" ? items.find((record) => record.bot === bot && record.id === ref.id) : undefined;
 			const evidence = added ? { kind: "calendar" as const, record: added } : item ? { kind: "item" as const, record: item } : undefined;
-			const [first, second] = (proposal.sources ?? []).flatMap((source) => source.coverage && source.kind === "source" ? [{ label: source.name, text: GAP[source.coverage] }] : []);
-			const fact = added ? { label: "行事曆", text: "已入曆" } : item ? { label: "事項", text: ITEM[item.state] } : first ?? { label: "事件", text: UNKNOWN };
+			const gaps = (proposal.sources ?? []).map(gapOf).filter((gap) => gap !== undefined);
+			const fact = added ? [{ label: "行事曆", text: "已入曆" }] : item ? [{ label: "事項", text: ITEM[item.state] }] : [];
 			const action = proposal.action
-				? { label: ACTION[proposal.action.kind], text: UNKNOWN }
-				: (evidence ? first : second) ?? { label: "下一步", text: proposal.kind === "decision" ? "待你決定" : "—" };
-			return { bot, at, proposal, statuses: [fact, action], evidence };
+				? [{ label: ACTION[proposal.action.kind], text: proposal.action.draft && proposal.unknowns?.length ? "待補資料" : "未確認" }]
+				: [];
+			return { bot, at, proposal, statuses: [...fact, ...gaps].slice(0, 2 - action.length).concat(action), evidence };
 		}),
 	).sort((a, b) => Number(b.proposal.kind === "decision") - Number(a.proposal.kind === "decision"));
 }

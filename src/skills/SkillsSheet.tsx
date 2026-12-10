@@ -4,7 +4,7 @@ import { RowList } from "pi-mobile-ui/elements";
 import { Sheet } from "pi-mobile-ui/shell";
 import { useSubscribed } from "pi-mobile-ui/store";
 import { messageOf } from "pi-mobile-base/promise";
-import type { Skill, Skills } from "./skills.ts";
+import { PUBLISH_BRIEF_SKILL, type Skill, type Skills } from "./skills.ts";
 
 const NO_SKILLS: readonly Skill[] = [];
 
@@ -12,7 +12,9 @@ export function SkillsSheet({ skills, bot, open, onClose }: { skills: Skills; bo
 	const list = useSubscribed<readonly Skill[]>(NO_SKILLS, (listener) => skills.subscribe(bot, listener), [skills, bot]);
 	const [shown, setShown] = useState<string>();
 	const [problem, setProblem] = useState<string>();
-	const skill = list.find((candidate) => candidate.name === shown);
+	const publishing = list.some((skill) => skill.name === PUBLISH_BRIEF_SKILL);
+	const custom = list.filter((skill) => skill.name !== PUBLISH_BRIEF_SKILL);
+	const skill = custom.find((candidate) => candidate.name === shown);
 	const close = () => {
 		setShown(undefined);
 		setProblem(undefined);
@@ -39,8 +41,14 @@ export function SkillsSheet({ skills, bot, open, onClose }: { skills: Skills; bo
 				</div>
 			) : (
 				<RowList>
-					{list.length === 0 ? <p className="row-empty">還沒有。跟 Bot 說「以後都這樣做」，它會存成技能。</p> : null}
-					{list.map((candidate) => (
+					<button type="button" role="switch" aria-checked={publishing} aria-label="發布回條" onClick={() => {
+						setProblem(undefined);
+						void skills.setPublishBrief(bot, !publishing).catch((error: unknown) => setProblem(messageOf(error)));
+					}}>
+						<span className="list-name">發布回條</span>
+						<span className="list-sub">{publishing ? "已開啟" : "未開啟"}</span>
+					</button>
+					{custom.map((candidate) => (
 						<button key={candidate.name} type="button" onClick={() => setShown(candidate.name)}>
 							<span className="list-text">
 								<span className="list-name">{candidate.name}</span>

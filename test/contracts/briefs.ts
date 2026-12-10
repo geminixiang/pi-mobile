@@ -9,7 +9,7 @@ import { BriefExtension } from "../../src/inbox/tool.ts";
 import { ItemDoc } from "../../src/items/items.ts";
 import { AgentRuntime } from "../../src/runtime/runtime.ts";
 import { SettingsStore } from "../../src/settings.ts";
-import { createSkillsExtension } from "../../src/skills/skills.ts";
+import { createSkillsExtension, PUBLISH_BRIEF_SKILL, Skills } from "../../src/skills/skills.ts";
 import { TriggerDoc } from "../../src/triggers/runs.ts";
 import { context, entriesOf, keepOpen, toolRuntime, turn } from "./fixtures.ts";
 import { faux, platform, settings, type Check } from "./setup.ts";
@@ -25,7 +25,6 @@ const extensions = [
 	createSkillsExtension({ changed: () => undefined, unattended: () => false }),
 	createCalendarExtension({ hidden: [], writable: ["fixture:cal@example.test"], shared: false, defaultCalendar: 8 }, calendar),
 ];
-const skill = { name: "publish-brief", description: "Publish a read-only brief when the user asks.", text: "Call publish_brief from a script with verified references only." };
 const receipt = { key: "fixture", kind: "receipt", title: "本次回條", line: "需要確認的下一步", body: "這則回條僅供查看。" };
 const decision = { ...receipt, kind: "decision" };
 
@@ -33,8 +32,7 @@ async function withBrief(run: (fixture: Awaited<ReturnType<typeof toolRuntime>>,
 	const fixture = await toolRuntime(extensions);
 	try {
 		const { id } = await fixture.create();
-		const installed = await fixture.call(id, "save_skill", skill, "model");
-		assert.equal(installed.isError, false, installed.text);
+		await new Skills(fixture.harness).setPublishBrief(id, true);
 		await run(fixture, id, new Briefs(fixture.harness));
 	} finally {
 		await fixture.close();
@@ -57,6 +55,29 @@ async function compact(fixture: Awaited<ReturnType<typeof toolRuntime>>, id: Con
 }
 
 export const checks: Check[] = [
+	["brief with no fact, source gap or action has zero status chips", () => withBrief(async (fixture, id, briefs) => {
+		await publish(fixture, id, { ...receipt, sources: [{ name: "使用者提供的資料", kind: "source" }] });
+		const [card] = await briefs.read([id]);
+		assert.deepEqual(card?.statuses, []);
+	})],
+	["brief built-in is opt-in per Bot, cannot be installed by the model and preserves previously published cards when turned off", () => withBrief(async (fixture, id, briefs) => {
+		const { id: other } = await fixture.create();
+		const skills = new Skills(fixture.harness);
+		const args = { name: PUBLISH_BRIEF_SKILL };
+		assert.deepEqual(await skills.of(other), []);
+		assert.equal((await fixture.call(other, "read_skill", args)).isError, true);
+		const rejected = await fixture.call(other, "save_skill", { ...args, description: "publish briefs", text: "fake" }, "model");
+		assert.equal(rejected.isError, true);
+		assert.match(rejected.text, /built-in skill/);
+		const opened = await fixture.call(id, "read_skill", args);
+		assert.equal(opened.isError, false, opened.text);
+		assert.match(opened.text, /not send mail/);
+		await publish(fixture, id, receipt);
+		await skills.setPublishBrief(id, false);
+		assert.deepEqual(await skills.of(id), []);
+		assert.equal((await fixture.call(id, "publish_brief", { cards: [decision] })).isError, true);
+		assert.equal((await briefs.read([id]))[0]?.proposal.kind, "receipt");
+	})],
 	["brief G09: calendar insertion cannot imply the confirmation mail was sent, even after compaction", () => withBrief(async (fixture, id, briefs) => {
 		const made = await fixture.call(id, "add_calendar_event", { title: "面談", start: "2027-03-03 10:00" });
 		assert.equal(made.isError, false, made.text);
@@ -71,7 +92,7 @@ export const checks: Check[] = [
 		const preview = { ...decision, title: "官網停在最後一步", action: { kind: "submit", draft: { channel: "公司官網", text: "履歷附件；沒有留言欄" } }, unknowns: ["移除留言後需先讓使用者看過新版"] };
 		await publish(fixture, id, preview);
 		const before = await briefs.read([id]);
-		assert.deepEqual(before[0]?.statuses[1], { label: "送件", text: "未確認" });
+		assert.deepEqual(before[0]?.statuses, [{ label: "送件", text: "待補資料" }]);
 		assert.deepEqual(before[0]?.proposal.action, preview.action);
 		assert.match(before[0]?.proposal.unknowns?.[0] ?? "", /使用者看過新版/);
 		const forged = await fixture.call(id, "publish_brief", { cards: [{ ...preview, action: { ...preview.action, approved: true, status: "submitted" } }] });
@@ -91,9 +112,9 @@ export const checks: Check[] = [
 	})],
 	["brief P03: an unverified contact route and a placeholder draft are read-only", () => withBrief(async (fixture, id, briefs) => {
 		const draft = { text: "請問公司及薪資？［姓名］［電話］" };
-		await publish(fixture, id, { ...decision, title: "先核實聯絡管道", action: { kind: "send", draft }, sources: [{ name: "公司官網", kind: "source", coverage: "unchecked" }] });
+		await publish(fixture, id, { ...decision, title: "先核實聯絡管道", action: { kind: "send", draft }, sources: [{ name: "公司官網", kind: "source", coverage: "unchecked" }], unknowns: ["收件方與草稿中的占位待核實"] });
 		const [card] = await briefs.read([id]);
-		assert.deepEqual(card?.statuses, [{ label: "公司官網", text: "未查" }, { label: "寄送", text: "未確認" }]);
+		assert.deepEqual(card?.statuses, [{ label: "公司官網", text: "未查" }, { label: "寄送", text: "待補資料" }]);
 		assert.deepEqual(card?.proposal.action?.draft, draft);
 	})],
 	["brief G13: a model suggestion cannot publish itself as a user instruction", () => withBrief(async (fixture, id, briefs) => {
@@ -171,8 +192,7 @@ export const checks: Check[] = [
 		assert(conversation);
 		await conversation.configure({ model: { provider: "faux", modelId: "model" } }, context);
 		assert.equal((await writer.call(bot, "publish_brief", { cards: [receipt] })).isError, true, "display name does not opt in");
-		const installed = await writer.call(bot, "save_skill", skill, "model");
-		assert.equal(installed.isError, false, installed.text);
+		await new Skills(writer.harness).setPublishBrief(bot, true);
 		await publish(writer, bot, { ...receipt, fact: { kind: "item", id: "old-item" }, action: { kind: "approve" } });
 		await writer.close();
 		const reopened = await AgentRuntime.open(storage, await store.load(), using);

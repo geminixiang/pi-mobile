@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { CalendarDays, ChevronRight, ClipboardList, FileText } from "lucide-react";
+import { ChevronRight, Sparkles } from "lucide-react";
 import { Sheet } from "pi-mobile-ui/shell";
 import { useSubscribed } from "pi-mobile-ui/store";
 import mascot from "pi-mobile-ui/candy/mascot.svg";
+import icons from "pi-mobile-ui/candy/icons.svg";
 import type { Bot } from "../agent/bots.ts";
-import type { Briefs, InboxCard, Status } from "./inbox.ts";
+import { type Briefs, gapOf, type InboxCard, type Status } from "./inbox.ts";
 
 const STAMP = new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
 const DAY_STAMP = new Intl.DateTimeFormat("zh-TW", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
-const LANES = [{ key: "decision", label: "待你決定" }, { key: "receipt", label: "回條" }] as const;
+const cardId = (card: InboxCard) => `${card.bot}:${card.proposal.key}`;
 
 type Loaded = { state: "loading" } | { state: "ready"; cards: readonly InboxCard[] } | { state: "error"; message: string };
 
 function Statuses({ statuses }: { statuses: readonly Status[] }) {
+	if (statuses.length === 0) return null;
 	return <span className="brief-states">{statuses.map(({ label, text }, index) => <span className="brief-state" key={index}>{label} · {text}</span>)}</span>;
 }
 
@@ -32,7 +34,10 @@ function BriefDetails({ card, bot, onClose }: { card: InboxCard | undefined; bot
 					{proposal.sources?.length ? (
 						<section>
 							<h3>Bot 提供的來源</h3>
-							<ul>{proposal.sources.map((source, index) => <li key={index}><strong>{source.kind === "suggestion" ? "Bot 建議 · " : ""}{source.name}</strong>{source.scope ? `（僅適用：${source.scope}）` : ""}{source.note ? `：${source.note}` : ""}</li>)}</ul>
+							<ul>{proposal.sources.map((source, index) => {
+								const gap = gapOf(source);
+								return <li key={index}><strong>{source.kind === "suggestion" ? "Bot 建議 · " : ""}{source.name}</strong>{gap ? ` · ${gap.text}` : ""}{source.scope ? `（僅適用：${source.scope}）` : ""}{source.note ? `：${source.note}` : ""}</li>;
+							})}</ul>
 						</section>
 					) : null}
 					{proposal.unknowns?.length ? <section><h3>待釐清</h3><ul>{proposal.unknowns.map((unknown, index) => <li key={index}>{unknown}</li>)}</ul></section> : null}
@@ -53,37 +58,67 @@ export function InboxPage({ briefs, bots }: { briefs: Briefs; bots: readonly Bot
 	const state = useSubscribed<Loaded>({ state: "loading" }, (listener) => briefs.subscribe(bots.map((bot) => bot.id), (cards) => listener({ state: "ready", cards }), (message) => listener({ state: "error", message })), [briefs, bots]);
 	const [selected, select] = useState<string>();
 	const cards = state.state === "ready" ? state.cards : [];
-	const card = cards.find((item) => `${item.bot}:${item.proposal.key}` === selected);
+	const card = cards.find((item) => cardId(item) === selected);
 	return (
-		<section className="tab-page inbox-page" aria-labelledby="inbox-heading">
-			<header className="tab-head"><h1 id="inbox-heading">收件匣</h1></header>
+		<section className="tab-page inbox-page" aria-label="收件匣">
+			<header className="tab-head"><span className="inbox-wordmark" aria-label="pi mobile">pi</span></header>
 			{state.state === "loading" ? <p className="inbox-note">讀取回條中…</p> : null}
 			{state.state === "error" ? <p className="inbox-note" role="alert">無法讀取回條：{state.message}</p> : null}
-			{state.state === "ready" && cards.length === 0 ? <div className="inbox-empty"><img src={mascot} alt="" /><p>還沒有回條</p></div> : null}
-			{cards.length ? (
-				<div className="inbox-cards">
-					{LANES.map(({ key, label }) => {
-						const lane = cards.filter(({ proposal }) => proposal.kind === key);
-						return lane.length ? (
-							<section className="inbox-lane" key={key}>
-								<h2>{label}</h2>
-								{lane.map((item) => {
-									const id = `${item.bot}:${item.proposal.key}`;
-									const Icon = item.evidence?.kind === "calendar" ? CalendarDays : key === "decision" ? ClipboardList : FileText;
-									return (
-										<button className="brief-card" key={id} type="button" onClick={() => select(id)}>
-											<span className="brief-icon"><Icon size={21} aria-hidden="true" /></span>
-											<span className="brief-copy"><strong>{item.proposal.title}</strong><span>{item.proposal.line}</span><Statuses statuses={item.statuses} /></span>
-											<ChevronRight size={17} aria-hidden="true" />
-										</button>
-									);
-								})}
-							</section>
-						) : null;
-					})}
-				</div>
-			) : null}
+			{state.state === "ready" ? <InboxCards cards={state.cards} select={select} /> : null}
 			<BriefDetails card={card} bot={bots.find((bot) => bot.id === card?.bot)?.name} onClose={() => select(undefined)} />
 		</section>
+	);
+}
+
+function InboxCards({ cards, select }: { cards: readonly InboxCard[]; select: (id: string) => void }) {
+	const decisions = cards.filter(({ proposal }) => proposal.kind === "decision");
+	const [hero, ...more] = decisions;
+	const receipts = cards.filter(({ proposal }) => proposal.kind === "receipt");
+	const count = [decisions.length ? `${decisions.length} 件等你決定` : "", receipts.length ? `${receipts.length} 張回條` : ""].filter(Boolean).join(" · ");
+	const hour = new Date().getHours();
+	const mood = cards.some(({ proposal }) => proposal.sources?.some(gapOf)) ? "worried" : "happy";
+	const draft = hero?.proposal.action?.draft?.text;
+	return (
+		<div className="inbox-scroll">
+			<div className="inbox-cards">
+				<div className="inbox-greeting" data-hero={hero !== undefined || undefined}>
+					<div>
+						<h1>{hour < 11 ? "早安" : hour < 18 ? "午安" : "晚安"}<Sparkles className="inbox-glint" size={26} aria-hidden="true" /></h1>
+						<p>{count || "還沒有回條"}</p>
+					</div>
+					<img className="inbox-mascot" width={240} height={220} src={`${mascot}#mood-${mood}`} alt="" />
+				</div>
+				{hero ? (
+					<article className="inbox-hero">
+						<span className="inbox-pending">待你決定</span>
+						<h2>{hero.proposal.title}</h2>
+						<Statuses statuses={hero.statuses} />
+						{draft ? <p className="inbox-preview" aria-label="草稿預覽"><span>{draft}</span></p> : <p>{hero.proposal.line}</p>}
+						<button className="inbox-view" type="button" aria-label={`查看：${hero.proposal.title}`} onClick={() => select(cardId(hero))}>查看<ChevronRight size={18} aria-hidden="true" /></button>
+					</article>
+				) : null}
+				{more.map((item) => (
+					<button className="inbox-next" key={cardId(item)} type="button" onClick={() => select(cardId(item))}>
+						<span><strong>{item.proposal.title}</strong><span>{item.proposal.line}</span><Statuses statuses={item.statuses} /></span>
+						<ChevronRight size={18} aria-hidden="true" />
+					</button>
+				))}
+				{receipts.length ? (
+					<section className="inbox-tiles" aria-label="回條">
+						{receipts.map((item) => {
+							const icon = item.evidence?.kind === "calendar" ? "calendar" : item.proposal.action?.kind === "send" ? "plane" : "briefcase";
+							const tone = item.evidence ? "mint" : icon === "plane" ? "lilac" : "lemon";
+							return (
+								<button className="inbox-tile" data-tone={tone} key={cardId(item)} type="button" onClick={() => select(cardId(item))}>
+									<img src={`${icons}#tile-${icon}`} width={62} height={62} alt="" />
+									<strong>{item.proposal.title}</strong>
+									<Statuses statuses={item.statuses} />
+								</button>
+							);
+						})}
+					</section>
+				) : null}
+			</div>
+		</div>
 	);
 }

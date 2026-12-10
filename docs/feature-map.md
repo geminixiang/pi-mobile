@@ -8,7 +8,7 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 
 | 名稱 | 也會被叫做 | 元件 | 是什麼 |
 |---|---|---|---|
-| 收件匣 | 回條 | `InboxPage` (`src/inbox/InboxPage.tsx`) | 待處理和回條；還沒有回條時不推斷今天沒事 |
+| 收件匣 | 問候、待你決定、回條 | `InboxPage` (`src/inbox/InboxPage.tsx`) | 首張待決定卡顯示草稿與查看按鈕；回條用彩色磚。沒有回條不推斷今天沒事 |
 | 回條詳情 | 證據、草稿預覽 | `BriefDetails` (`src/inbox/InboxPage.tsx`) | 點回條開啟；分開顯示事件證據與對外結果，沒有送出控制 |
 | 主導覽 | 底部導覽 | `TabBar` (`src/app/TabBar.tsx`) | 收件匣／對話／Bot；大螢幕放在頭像條 |
 | 對話 | 聊天 | `Chat` (`src/app/chat/Chat.tsx`) | 目前 Bot 的對話 |
@@ -28,7 +28,7 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 | 上下文 | context、用量 | `ContextCard` (`src/app/bots/ContextCard.tsx`) | 上下文各部分的用量，底下是「壓縮　新的上下文」 |
 | 自動化 | 排程、觸發 | `TriggerList` (`src/triggers/TriggerList.tsx`) | 這個 Bot 的自動化；設定裡的「自動化」列出全部 |
 | 記憶 | MEMORY.md | `MemoryView` (`src/memory/MemoryView.tsx`) | Bot 的記憶，從 Bot 資訊開啟的子頁；設定裡的「全域記憶」是同一個元件 |
-| 技能 | skills | `SkillsSheet` (`src/skills/SkillsSheet.tsx`) | Bot 資訊「其他 › 技能」拉起的清單：這個 Bot 和使用者一起存的技能，點一個看全文、可以刪除 |
+| 技能 | 發布回條、自訂技能 | `SkillsSheet` (`src/skills/SkillsSheet.tsx`) | Bot 資訊「其他 › 技能」：開關只影響這個 Bot；自訂技能可看全文或刪除 |
 | 模型 | 模型選單、思考強度 | `ModelSheet` (`src/app/bots/ModelSheet.tsx`) | 按連線圖上的模型：依供應商分組的模型和思考強度 |
 | 手機 | 這支手機 | `PhoneSheet` (`src/app/bots/Links.tsx`) | 按連線圖上的 pi：這支手機上能用什麼 |
 | 電腦 | 在哪裡跑 | `LinkSheets` (`src/app/bots/BotInfo.tsx`)、`HostRow` (`src/app/bots/Links.tsx`) | 按連線圖上的電腦：現在的電腦，和「在哪裡跑」的選擇（手機或哪台電腦） |
