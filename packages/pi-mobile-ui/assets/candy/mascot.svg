@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220">
+  <defs>
+    <linearGradient id="shell" x2=".86" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fffdfb"/><stop offset=".38" stop-color="#fff0e4"/><stop offset=".7" stop-color="#e2c7ed"/><stop offset=".88" stop-color="#b49cde"/><stop offset="1" stop-color="#f6bc91"/></linearGradient>
+    <linearGradient id="bezel" x1="0" y1="1" x2=".88" y2="0"><stop stop-color="#fff6d4"/><stop offset=".5" stop-color="#e0a978"/><stop offset="1" stop-color="#fffefb"/></linearGradient>
+    <radialGradient id="visor" cx=".32" cy=".22" r=".86"><stop stop-color="#4e386e"/><stop offset=".52" stop-color="#2a1745"/><stop offset="1" stop-color="#160e2f"/></radialGradient>
+    <radialGradient id="ear" cx=".25" cy=".22" r=".83"><stop stop-color="#f6bdff"/><stop offset=".45" stop-color="#b57aef"/><stop offset=".82" stop-color="#824bd6"/><stop offset="1" stop-color="#5d28a6"/></radialGradient>
+    <radialGradient id="paw" cx=".34" cy=".24" r=".8"><stop stop-color="#fffdf3"/><stop offset=".49" stop-color="#ffecd9"/><stop offset=".81" stop-color="#dfbde1"/><stop offset="1" stop-color="#b88db8"/></radialGradient>
+    <radialGradient id="bulb" cx=".3" cy=".25" r=".8"><stop stop-color="#fff2ff"/><stop offset=".35" stop-color="#ffa9e9"/><stop offset=".75" stop-color="#f254c1"/><stop offset="1" stop-color="#aa39c7"/></radialGradient>
+    <radialGradient id="pink" cx=".4" cy=".9" r=".96"><stop stop-color="#ff9bc6"/><stop offset=".64" stop-color="#f5529e"/><stop offset="1" stop-color="#b82f90"/></radialGradient>
+    <linearGradient id="iris" x2="0" y2="1"><stop stop-color="#2e174e"/><stop offset="1" stop-color="#8140a2"/></linearGradient>
+    <linearGradient id="reflection" x2="1" y2=".9"><stop stop-color="#e2c2fa" stop-opacity=".18"/><stop offset="1" stop-color="#d1abfe" stop-opacity="0"/></linearGradient>
+    <g id="body">
+      <path d="M81 174q1-30 44-29t48 25v35H80z" fill="url(#ear)" stroke="#703eac" stroke-width="2"/>
+      <path d="M106 186q0-11 15-11t17 11v12h-32z" fill="#6d3fb2" opacity=".7"/>
+      <path d="m155 52 13-29" stroke="#7f53c1" stroke-width="11" stroke-linecap="round"/><path d="m155 48 12-25" stroke="url(#paw)" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="174" cy="21" r="14.5" fill="url(#bulb)"/><circle cx="169" cy="16" r="3.5" fill="#fff" opacity=".55"/>
+      <path d="M53 78c-18-14-29 6-30 26s7 32 27 28l8-37z" fill="url(#ear)" stroke="#c996f1" stroke-width="1.1"/>
+      <path d="M184 80c23-14 31 11 30 30-1 21-11 30-31 22l-8-41z" fill="url(#ear)" stroke="#b282eb" stroke-width="1.1"/>
+      <path d="M46 94C50 58 81 40 120 40c44 0 77 22 82 55l2 23c1 33-25 49-78 50-48 1-83-12-84-44z" fill="url(#shell)" stroke="#fbe3dd" stroke-width="1.3"/>
+      <path d="M53 83c9-25 35-40 68-40 31 0 54 11 66 26-31-24-79-26-110-10-10 5-18 13-24 24z" fill="#fff" opacity=".47"/>
+      <path d="M52 94c8-21 27-34 67-34 43 0 65 18 72 39l3 22c1 22-26 35-69 36-43 0-72-9-75-33z" fill="url(#bezel)"/>
+      <path d="M59 98c8-19 25-32 61-32 38 0 58 15 65 35l2 18c2 19-21 31-63 31-42 1-66-9-67-28z" fill="url(#visor)" stroke="#332245" stroke-width="1.9"/>
+      <path d="M62 98c14-21 38-29 71-27 15 2 27 5 36 12-55-11-86-3-107 15z" fill="url(#reflection)"/>
+      <path d="M76 151c24 13 75 12 104-1-20 14-77 17-104 1z" fill="#fff9f2" opacity=".42"/>
+    </g>
+    <path id="hand" d="M42 151c9-4 25-2 34 5 10 8 12 19 5 25-3 2-8 2-13-1-9 8-27 8-35-2-7-8-3-21 9-27z" fill="url(#paw)" stroke="#ead1e9" stroke-width="1.2"/>
+    <g id="hands"><use href="#hand"/><use href="#hand" transform="translate(241 0) scale(-1 1)"/><path d="M42 156q13-7 25 0m105-1q14-5 27 4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/></g>
+    <g id="open-eyes">
+      <ellipse cx="89" cy="106" rx="14.8" ry="19.2" fill="#fffaff"/><ellipse cx="148" cy="106" rx="14.8" ry="19.2" fill="#fffaff"/>
+      <ellipse cx="91" cy="109" rx="10.8" ry="14.1" fill="url(#iris)"/><ellipse cx="146" cy="109" rx="10.8" ry="14.1" fill="url(#iris)"/>
+      <ellipse cx="91" cy="108" rx="6.8" ry="9.6" fill="#20132e"/><ellipse cx="146" cy="108" rx="6.8" ry="9.6" fill="#20132e"/>
+      <circle cx="87" cy="101" r="4" fill="white"/><circle cx="142" cy="101" r="4" fill="white"/><circle cx="96" cy="114" r="2.3" fill="#e89ce9"/><circle cx="151" cy="114" r="2.3" fill="#e89ce9"/>
+    </g>
+    <path id="smile" d="M109 122q9 4 21 0c0 10-5 14-10 14s-10-4-11-14z" fill="url(#pink)"/>
+    <g id="arc-eyes" fill="none" stroke="#fff9ff" stroke-width="5.5" stroke-linecap="round"><path d="M76 109c1-17 23-20 25-4m35 0c5-16 26-12 25 5"/><path d="M92 100h.15m57 .1h.15" stroke-width="3.5"/></g>
+    <g id="star"><path d="M0-11Q1-2 10 0 1 2 0 11-1 2-10 0-1-2 0-11Z" fill="#ffdb6a"/><circle cy="-.5" r="1.7" fill="#fff6c9"/></g>
+  </defs>
+  <symbol id="idle" viewBox="0 0 240 220"><g transform="rotate(7 120 116)"><use href="#body"/><use href="#open-eyes"/><path d="M114 127q5 4 11-.5" stroke="#ff91ce" stroke-width="2.7" stroke-linecap="round" fill="none"/><use href="#hands"/></g></symbol>
+  <symbol id="happy" viewBox="0 0 240 220"><g transform="rotate(8 120 116)"><use href="#body"/><use href="#arc-eyes"/><path d="M106 116q13 6 27-1c1 12-5 18-13 18-7 0-13-7-14-17z" fill="url(#pink)"/><path d="M76 119h11m65 0h11" stroke="#e878bd" stroke-opacity=".5" stroke-width="3.5" stroke-linecap="round"/><use href="#hands"/></g><use href="#star" transform="translate(205 46) scale(.65)"/></symbol>
+  <symbol id="thinking" viewBox="0 0 240 220"><g transform="rotate(-5 120 116)"><use href="#body"/><ellipse cx="91" cy="105" rx="13" ry="17" fill="#fff9ff"/><ellipse cx="148" cy="104" rx="13" ry="17" fill="#fff9ff"/><ellipse cx="96" cy="103" rx="8.4" ry="10.5" fill="url(#iris)"/><ellipse cx="153" cy="102" rx="8.4" ry="10.5" fill="url(#iris)"/><circle cx="94" cy="99" r="2.8" fill="white"/><circle cx="151" cy="98" r="2.8" fill="white"/><path d="M116 127h9" stroke="#ff9bd6" stroke-width="3" stroke-linecap="round"/><use href="#hands"/></g><g fill="#edbcff"><circle cx="204" cy="59" r="3"/><circle cx="213" cy="52" r="3.7"/><circle cx="224" cy="43" r="4.3"/></g></symbol>
+  <symbol id="worried" viewBox="0 0 240 220"><g transform="rotate(5 120 116)"><use href="#body"/><use href="#open-eyes"/><path d="m78 91 17-8m46 0 17 8" stroke="#ffe3f5" stroke-width="3.5" stroke-linecap="round"/><path d="M113 132q6-8 14 0" stroke="#ff9bc8" stroke-width="3.2" stroke-linecap="round" fill="none"/><use href="#hands"/></g><path d="M213 36c-3 6-7 9-7 13a7 7 0 0 0 14 0c0-4-4-7-7-13z" fill="#a7e8ff"/></symbol>
+  <symbol id="celebrating" viewBox="0 0 240 220"><g transform="rotate(-6 120 116)"><use href="#body"/><use href="#arc-eyes"/><use href="#smile" transform="translate(-10 -10) scale(1.08)"/><use href="#hand" transform="rotate(-43 56 163) translate(-4 -8)"/><use href="#hand" transform="translate(241 0) scale(-1 1) rotate(-44 56 163) translate(-4 -8)"/></g><use href="#star" transform="translate(27 50)"/><use href="#star" transform="translate(209 56) scale(1.25)"/><use href="#star" transform="translate(213 154) scale(.63)"/><use href="#star" transform="translate(48 23) scale(.53)"/><path d="m16 118 6 9m196-25 10-6m-13-70 6-7m-182 124-6 8" stroke="#f99bde" stroke-width="4" stroke-linecap="round"/><path d="m61 197 10 5m100-2 8-6" stroke="#a68cff" stroke-width="4" stroke-linecap="round"/></symbol>
+  <use href="#idle"/>
+</svg>
