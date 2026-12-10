@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#190b3d">
+  <title>pi mobile · App 畫面稿</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="phone" data-screen="inbox" data-inbox="waiting">
+    <div class="statusbar" aria-hidden="true">
+      <time>9:41</time><svg width="59" height="13" viewBox="0 0 59 13" fill="currentColor"><path d="M0 9h2.5v4H0zm4-2h2.5v6H4zm4-3h2.5v9H8zm4-3h2.5v12H12z"/><path d="M19 4a12 12 0 0 1 16 0m-13 3a7 7 0 0 1 10 0m-7 3a3 3 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><rect x="40" y="1.5" width="16" height="10" rx="2.5" stroke="currentColor" fill="none" stroke-opacity=".65"/><rect x="42" y="3.5" width="12" height="6" rx="1"/><path d="M58 5v3" fill="none" stroke="currentColor" stroke-linecap="round"/></svg>
+    </div>
+    <header class="topbar">
+      <div class="wordmark" aria-label="pi mobile">pi<span aria-hidden="true"></span></div>
+      <p class="top-title" hidden></p>
+      <button class="profile press" data-route="bot" type="button" aria-label="打開 Bot"><svg width="21" height="21" aria-hidden="true"><use href="icons.svg#person"/></svg></button>
+    </header>
+    <div class="views">
+      <section class="view inbox" id="inbox" aria-label="收件匣">
+        <div class="greeting">
+          <div class="greeting-copy"><h1>早安<span class="glint" aria-hidden="true"><i></i><i></i><i></i></span></h1><p>1 件等你決定</p></div>
+          <svg class="peek robot" width="178" height="163" viewBox="0 0 240 220" aria-hidden="true"><use href="mascot.svg#happy"/></svg>
+        </div>
+        <button class="decision press" type="button" data-sheet="decision" aria-label="查看回覆雲石科技的完整草稿">
+          <span class="pending-tag">待你決定</span>
+          <strong>回覆雲石科技面談</strong>
+          <span class="preview">您好，謝謝您安排面談<br>下週二 16:30 可以面談。</span>
+          <span class="view-draft">查看回信<svg width="17" height="17" aria-hidden="true"><use href="icons.svg#next"/></svg></span>
+        </button>
+        <div class="tiles" aria-label="pi 已處理的事">
+          <button class="tile tile-mint press" type="button" data-sheet="calendar"><svg aria-hidden="true"><use href="icons.svg#calendar"/></svg><span>已加行事曆</span></button>
+          <button class="tile tile-yellow press" type="button" data-sheet="role"><svg aria-hidden="true"><use href="icons.svg#briefcase"/></svg><span>新職缺</span></button>
+          <button class="tile tile-lilac press" type="button" data-sheet="mail"><svg aria-hidden="true"><use href="icons.svg#plane"/></svg><span>信已寄出</span></button>
+        </div>
+        <p class="inbox-receipt" role="status" hidden></p>
+      </section>
+      <section class="view empty" id="empty" aria-label="收件匣，今天沒事" hidden>
+        <div class="win"><div class="win-halo" aria-hidden="true"></div><svg class="robot win-bot" width="230" height="210" viewBox="0 0 240 220" aria-hidden="true"><use href="mascot.svg#celebrating"/></svg></div>
+        <h1>今天沒事</h1><p class="empty-copy">09:10 已查信箱與待辦</p>
+        <div class="win-report"><h2>pi 今天做了什麼</h2>
+          <button class="report-row press" type="button" data-sheet="calendar"><svg class="report-icon" aria-hidden="true"><use href="icons.svg#calendar"/></svg>幫你把面談加進行事曆<svg class="report-arrow" aria-hidden="true"><use href="icons.svg#next"/></svg></button>
+          <button class="report-row press" type="button" data-sheet="role"><svg class="report-icon" aria-hidden="true"><use href="icons.svg#briefcase"/></svg>找到一個值得看的職缺<svg class="report-arrow" aria-hidden="true"><use href="icons.svg#next"/></svg></button>
+          <button class="report-row press" type="button" data-sheet="mail"><svg class="report-icon" aria-hidden="true"><use href="icons.svg#plane"/></svg>核對了改約信的寄件備份<svg class="report-arrow" aria-hidden="true"><use href="icons.svg#next"/></svg></button>
+        </div>
+        <p class="empty-receipt" role="status" hidden></p>
+      </section>
+      <section class="view chat" id="chat" aria-label="對話" hidden>
+        <div class="chat-title"><svg class="chat-face robot" width="53" height="48" viewBox="0 0 240 220" aria-hidden="true"><use href="mascot.svg#idle"/></svg><div><h1>求職管家</h1><p>今天 09:18</p></div></div>
+        <div class="thread" role="log" aria-label="對話訊息">
+          <div class="message bot-message"><p>面談已經加進行事曆囉。下週二 16:30 線上見。</p></div>
+          <div class="message my-message"><p>對方那封信呢？</p></div>
+          <div class="message bot-message"><p>我先擬好了，還沒寄出。</p><button type="button" class="chat-link press" data-sheet="decision">查看草稿<svg width="15" height="15" aria-hidden="true"><use href="icons.svg#next"/></svg></button></div>
+        </div>
+        <form class="composer"><label class="sr-only" for="chat-input">訊息</label><input id="chat-input" placeholder="跟 pi 說點什麼" maxlength="140"><button class="send press" type="submit" aria-label="預覽送出訊息"><svg width="26" height="26" aria-hidden="true"><use href="icons.svg#plane"/></svg></button></form>
+      </section>
+      <section class="view bots" id="bot" aria-label="Bot" hidden>
+        <h1>你的 Bot</h1><p class="bots-intro">正在照顧你的求職進度</p>
+        <article class="bot-profile">
+          <svg class="robot profile-bot" width="153" height="140" viewBox="0 0 240 220" aria-hidden="true"><use href="mascot.svg#idle"/></svg>
+          <h2>求職管家</h2><p>跟信、準備回信、幫你找工作。</p>
+          <div class="bot-facts"><span><b>3</b> 張回條</span><span><b>09:10</b> 上次巡視</span></div>
+          <div class="bot-actions"><button class="pill pale press" type="button" data-sheet="routine">看自動化</button><button class="pill pink press" type="button" data-route="chat">打開對話</button></div>
+        </article>
+      </section>
+    </div>
+    <nav class="dock" aria-label="主要畫面">
+      <button class="nav-item press" type="button" data-route="inbox" aria-current="page" aria-controls="inbox"><svg aria-hidden="true"><use href="icons.svg#inbox"/></svg><span>收件匣</span></button>
+      <button class="nav-item press" type="button" data-route="chat" aria-controls="chat"><svg aria-hidden="true"><use href="icons.svg#chat"/></svg><span>對話</span></button>
+      <button class="nav-item press" type="button" data-route="bot" aria-controls="bot"><svg aria-hidden="true"><use href="icons.svg#bot"/></svg><span>Bot</span></button>
+    </nav>
+    <div class="home-indicator" aria-hidden="true"></div>
+    <dialog class="sheet" aria-labelledby="sheet-title">
+      <div class="sheet-grabber" aria-hidden="true"><span></span></div>
+      <header class="sheet-header"><div><p class="sheet-kicker"></p><h2 id="sheet-title"></h2></div><button type="button" class="sheet-close press" data-close aria-label="關閉"><svg width="19" height="19" aria-hidden="true"><use href="icons.svg#close"/></svg></button></header>
+      <div class="sheet-content"></div>
+      <footer class="sheet-actions"></footer>
+    </dialog>
+  </main>
+</body>
+</html>

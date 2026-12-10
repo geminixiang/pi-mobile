@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="mintGreen" x1=".2" y1="0" x2=".73" y2="1"><stop stop-color="#4df6a2"/><stop offset=".62" stop-color="#10c67c"/><stop offset="1" stop-color="#018c64"/></linearGradient>
+    <linearGradient id="mintFace" x2=".66" y2="1"><stop stop-color="#fffcf0"/><stop offset=".67" stop-color="#e5fff4"/><stop offset="1" stop-color="#9ce9c8"/></linearGradient>
+    <linearGradient id="case" x1=".2" y1="0" x2=".72" y2="1"><stop stop-color="#ffce68"/><stop offset=".34" stop-color="#f89a3a"/><stop offset=".72" stop-color="#c06028"/><stop offset="1" stop-color="#9f4924"/></linearGradient>
+    <linearGradient id="caseTop" x2=".45" y2="1"><stop stop-color="#ffd17b"/><stop offset=".4" stop-color="#fda44f"/><stop offset="1" stop-color="#d9712b"/></linearGradient>
+    <linearGradient id="planeShine" x2=".75" y2=".9"><stop stop-color="#e8c4ff"/><stop offset=".47" stop-color="#a279f8"/><stop offset="1" stop-color="#6b39de"/></linearGradient>
+    <linearGradient id="wing" x1=".18" y1=".8" x2="1" y2="0"><stop stop-color="#4825ae"/><stop offset=".5" stop-color="#8d64f5"/><stop offset="1" stop-color="#e2c9ff"/></linearGradient>
+  </defs>
+  <symbol id="calendar" viewBox="0 0 72 72">
+    <rect x="9" y="13" width="53" height="52" rx="13" fill="#38ac87"/>
+    <rect x="9" y="11" width="53" height="52" rx="13" fill="url(#mintFace)" stroke="#aaf1cd"/>
+    <path d="M9 25c0-9 5-14 14-14h25c9 0 14 5 14 14v3H9z" fill="url(#mintGreen)"/>
+    <path d="M15 19q3-5 9-5h23" stroke="#9effcf" stroke-width="2" stroke-linecap="round" opacity=".68"/>
+    <rect x="19" y="5" width="8.5" height="17" rx="4.25" fill="#009868" opacity=".73"/><rect x="19" y="4" width="7" height="16" rx="3.5" fill="url(#mintFace)"/>
+    <rect x="45" y="5" width="8.5" height="17" rx="4.25" fill="#009868" opacity=".73"/><rect x="45" y="4" width="7" height="16" rx="3.5" fill="url(#mintFace)"/>
+    <path d="m25 44 7 7 15-15" fill="none" stroke="#007e57" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m25 42.5 7 7 15-15" fill="none" stroke="url(#mintGreen)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="briefcase" viewBox="0 0 72 72">
+    <path d="M25 24v-9q0-6 6-6h12q6 0 6 6v9" fill="none" stroke="#a04d1e" stroke-width="8" stroke-linejoin="round"/><path d="M25 22v-7q0-6 6-6h12q6 0 6 6v7" fill="none" stroke="#e8903e" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="6" y="20" width="60" height="43" rx="13" fill="#a44e24"/>
+    <rect x="6" y="18" width="60" height="43" rx="13" fill="url(#case)" stroke="#da8747"/>
+    <path d="M6 30q0-12 13-12h34q13 0 13 12v7q0 10-10 10H16Q6 47 6 37Z" fill="#a75825" opacity=".6"/>
+    <path d="M6 30q0-12 13-12h34q13 0 13 12v7q0 8-10 8H16Q6 45 6 37Z" fill="url(#caseTop)"/>
+    <path d="M12 28q2-7 11-7h26" fill="none" stroke="#ffd58b" opacity=".7" stroke-width="2" stroke-linecap="round"/>
+    <rect x="29" y="38" width="15" height="16" rx="4.5" fill="#b3651e"/><rect x="29" y="37" width="14" height="15" rx="4" fill="#ffdf7e"/><path d="M32 40h7" stroke="#fff6b9" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="plane" viewBox="0 0 72 72">
+    <path d="m18 45 7 23m-14-14 5-4m-9 15 6-5" fill="none" stroke="#a17af8" stroke-width="4" stroke-linecap="round"/>
+    <path d="M12 30 63 9c4-2 7 2 5 6L52 60c-1 4-4 5-7 3L29 49l-10-2-9-10c-3-3-2-6 2-7Z" fill="url(#planeShine)" stroke="#8f60f0"/>
+    <path d="m65 11-36 38-1 12c0 3 2 4 5 2l8-4-6-9Z" fill="url(#wing)"/>
+    <path d="M13 31 64 11 32 42Z" fill="#f3dbff" opacity=".44"/>
+    <path d="m36 47 22-24" fill="none" stroke="#dec2ff" stroke-opacity=".58" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="inbox" viewBox="0 0 28 28"><path d="M3.5 13 7 6.7A3 3 0 0 1 9.6 5h8.8A3 3 0 0 1 21 6.7l3.5 6.3v8a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 21Z" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round"/><path d="M4 13h5l2 3.3h6l2-3.3h5" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="chat" viewBox="0 0 28 28"><path d="M6.2 20.4 4 25l6.1-2.8c1.2.4 2.4.5 3.9.5 6 0 10.5-3.7 10.5-9S20 4.5 14 4.5 3.5 8.3 3.5 13.7c0 2.6 1 4.9 2.7 6.7Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="9.4" cy="13.8" r="1.35" fill="currentColor"/><circle cx="14" cy="13.8" r="1.35" fill="currentColor"/><circle cx="18.6" cy="13.8" r="1.35" fill="currentColor"/></symbol>
+  <symbol id="bot" viewBox="0 0 28 28"><path d="M14 6V3m-8 11H4v5h2m16-5h2v5h-2m-11-4.1v.6m6-.6v.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="14" cy="3" r="1.6" fill="currentColor"/><rect x="6.4" y="7" width="15.2" height="16.1" rx="6.1" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 18q2 2 4 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="person" viewBox="0 0 28 28"><circle cx="14" cy="8.5" r="5.3" fill="currentColor"/><path d="M4.5 23.6c0-5.7 4-8.4 9.5-8.4s9.5 2.7 9.5 8.4c0 1.7-3.7 2.6-9.5 2.6s-9.5-.9-9.5-2.6Z" fill="currentColor"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
