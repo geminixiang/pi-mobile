@@ -35,8 +35,7 @@ ask_in_background() {
 	await rt.createBot({ name, job: '', avatar: 'coder' });
 	const id = (await rt.bots()).find((bot) => bot.name === name).id;
 	for (const set of await rt.toolsets(id)) if (set.kind === 'builtin' && set.id !== '$1') await rt.setToolset(id, set.id, false);
-	click('Bot 列表'); await sleep(600);
-	[...document.querySelectorAll('.drawer-open')].find((button) => button.textContent.includes(name)).click(); await sleep(1500);
+	await openBot(name);
 	type('$2'); await sleep(200); click('送出');
 	await until(() => busy(), 20000); await until(() => !busy(), 300000); await sleep(800);
 	document.querySelectorAll('.work-line[aria-expanded=false]').forEach((line) => line.click());

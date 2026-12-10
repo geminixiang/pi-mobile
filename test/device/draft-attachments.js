@@ -42,7 +42,7 @@ const stored = (id) =>
 const idOf = async (name) => (await window.piRuntime.bots()).find((bot) => bot.name === name)?.id;
 const open = async (name) => {
 	const id = await idOf(name);
-	[...document.querySelectorAll(".drawer-open")].find((item) => item.textContent.includes(name)).click();
+	await openBot(name);
 	if (!(await until(() => window.piController?.id === id && composerInput(), 10000))) throw new Error("could not open " + name);
 	return id;
 };

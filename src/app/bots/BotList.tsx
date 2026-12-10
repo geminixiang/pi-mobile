@@ -1,6 +1,6 @@
 import type { Bot } from "../../agent/bots.ts";
 import type { ConversationId } from "../../runtime/runtime.ts";
-import { MoreIcon, PlusIcon } from "pi-mobile-ui/elements";
+import { PlusIcon } from "pi-mobile-ui/elements";
 import { TriggerIcon } from "../../triggers/TriggerIcon.tsx";
 import type { Trigger } from "../../triggers/runs.ts";
 import type { When } from "../../triggers/plugin.ts";
@@ -57,10 +57,9 @@ export type BotListProps = {
 	waiting: ReadonlySet<ConversationId>;
 	onOpen: (id: ConversationId) => void;
 	onCreate: () => void;
-	onEdit: (bot: Bot) => void;
 };
 
-export function BotList({ look, bots, automations, currentId, running, waiting, onOpen, onCreate, onEdit }: BotListProps & { look: "rows" | "rail" }) {
+export function BotList({ look, bots, automations, currentId, running, waiting, onOpen, onCreate }: BotListProps & { look: "rows" | "rail" }) {
 	if (look === "rail") {
 		return (
 			<div className="rail-list">
@@ -68,7 +67,7 @@ export function BotList({ look, bots, automations, currentId, running, waiting, 
 					<button type="button" key={String(bot.id)} className={`rail-bot${bot.id === currentId ? " current" : ""}`} onClick={() => onOpen(bot.id)}>
 						<BotAvatar bot={bot} size={44} />
 						<span className="rail-name">{bot.name}</span>
-						{waiting.has(bot.id) ? <span className="rail-waiting" aria-label="需要你" /> : running.has(bot.id) ? <span className="busy-dot drawer-running rail-running" aria-label="執行中" /> : null}
+						{waiting.has(bot.id) ? <span className="rail-waiting" aria-label="需要你" /> : running.has(bot.id) ? <span className="busy-dot bot-running rail-running" aria-label="執行中" /> : null}
 					</button>
 				))}
 				<button type="button" className="rail-add" onClick={onCreate} aria-label="新增 Bot">
@@ -79,25 +78,20 @@ export function BotList({ look, bots, automations, currentId, running, waiting, 
 	}
 	const today = startOfToday();
 	return (
-		<div className="drawer-list">
+		<div className="bot-rows">
 			{bots.map((bot) => (
-				<div key={String(bot.id)} className={`drawer-item${bot.id === currentId ? " current" : ""}`}>
-					<button type="button" className="drawer-open" onClick={() => onOpen(bot.id)}>
-						<BotAvatar bot={bot} size={36} />
-						<span className="bot-text">
-							<span className="drawer-title">
-								{running.has(bot.id) ? <span className="busy-dot drawer-running" aria-label="執行中" /> : null}
-								<span className="bot-name">{bot.name}</span>
-								<BotAutomations whens={automations.filter((item) => item.state !== "paused" && item.conversationId === bot.id).map((item) => item.when)} />
-							</span>
-							<span className="bot-job">{bot.job.split("\n")[0] || "一般助理"}</span>
+				<button type="button" key={String(bot.id)} className="bot-row-open" data-current={bot.id === currentId || undefined} onClick={() => onOpen(bot.id)}>
+					<BotAvatar bot={bot} size={36} />
+					<span className="bot-text">
+						<span className="bot-row-title">
+							{running.has(bot.id) ? <span className="busy-dot bot-running" aria-label="執行中" /> : null}
+							<span className="bot-name">{bot.name}</span>
+							<BotAutomations whens={automations.filter((item) => item.state !== "paused" && item.conversationId === bot.id).map((item) => item.when)} />
 						</span>
-						<span className="drawer-time">{time(bot.updatedAt, today)}</span>
-					</button>
-					<button type="button" className="icon-button small" aria-label={`${bot.name} 的設定`} onClick={() => onEdit(bot)}>
-						<MoreIcon />
-					</button>
-				</div>
+						<span className="bot-job">{bot.job.split("\n")[0] || "一般助理"}</span>
+					</span>
+					<span className="bot-row-time">{time(bot.updatedAt, today)}</span>
+				</button>
 			))}
 			<button type="button" className="list-add" onClick={onCreate}>
 				<PlusIcon size={16} />

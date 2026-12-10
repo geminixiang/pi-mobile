@@ -18,13 +18,6 @@ export function Icon({ children, size = 22, width = 1.8 }: { children: ReactNode
 	);
 }
 
-export const MoreIcon = () => (
-	<Icon>
-		<circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none" />
-		<circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
-		<circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none" />
-	</Icon>
-);
 export const SendIcon = () => (
 	<Icon size={20} width={2.2}>
 		<path d="M12 19V5.5M6 11l6-6 6 6" />

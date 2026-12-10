@@ -165,7 +165,7 @@
 .step:has(.step-open) .step-head { padding-right: 32px; }
 .dictation { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px 6px 12px; }
 .dictation-meter { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; flex-shrink: 0; }
-.dictation-meter i { width: 4px; background: var(--line-strong); transition: background 80ms linear; }
+.dictation-meter i { width: 4px; background: var(--line-strong); }
 .dictation-meter i:nth-child(1) { height: 6px; }
 .dictation-meter i:nth-child(2) { height: 9px; }
 .dictation-meter i:nth-child(3) { height: 12px; }

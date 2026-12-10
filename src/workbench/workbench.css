@@ -1,7 +1,6 @@
 .rail { display: flex; flex-direction: column; gap: 4px; min-height: 0; padding: calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 12px); }
 .rail-logo { position: relative; display: grid; place-items: center; height: 44px; margin-bottom: 12px; }
 .rail-busy { --busy-dot: 9px; position: absolute; left: calc(50% + 6px); top: calc(50% + 6px); box-shadow: 0 0 0 2px var(--bg); }
-.rail-settings { flex-shrink: 0; display: grid; place-items: center; height: 48px; color: var(--muted); }
 .bench {
 	--space: 28px;
 	position: relative; z-index: 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
@@ -10,7 +9,6 @@
 .bench-head { flex-shrink: 0; display: flex; align-items: center; gap: 12px; min-height: calc(env(safe-area-inset-top) + 64px); padding: calc(env(safe-area-inset-top) + 12px) var(--space) 8px; }
 .bench-who { display: flex; align-items: center; gap: 10px; min-width: 0; height: 40px; margin-left: -6px; padding: 0 6px; font-size: var(--fs-ui); font-weight: 700; color: var(--text); }
 .bench-who > .bench-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bench-who > svg:last-child { flex-shrink: 0; color: var(--faint); }
 .bench-count { flex-shrink: 0; display: flex; gap: 16px; margin-left: auto; font-family: var(--mono); font-size: var(--fs-meta); color: var(--faint); white-space: nowrap; }
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px var(--space) 16px; }
 .stage-empty { align-items: center; justify-content: center; font-family: var(--mono); font-size: var(--fs-small); color: var(--faint); }
@@ -63,15 +61,3 @@
 .tray-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--text); }
 .tray-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: var(--fs-meta); color: var(--faint); }
 .tray-meta.verb { color: var(--accent); }
-.bench-scrim { position: absolute; inset: 0; z-index: 5; background: color-mix(in srgb, var(--panel) 40%, transparent); animation: fade-in 160ms var(--ease); }
-.bench-info {
-	position: absolute; z-index: 6; top: calc(env(safe-area-inset-top) + 64px); left: 16px; right: 16px; bottom: 16px;
-	display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-xl); background: var(--panel); box-shadow: var(--sheet-shadow);
-	transform-origin: 24px 0; animation: info-in 200ms var(--ease);
-}
-.bench-info > .page-stack > .stack-base { overflow: auto; }
-.bench .panel { --panel-start: var(--panel-inset); margin-left: 0; padding-top: 16px; }
-.bench .links-map { width: min(100%, 340px); margin-inline: auto; }
-.bench :where(.stack-base, .stack-top, .tabs) { background: var(--panel); }
-.bench .bar { min-height: var(--bar-h); padding-top: 0; background: none; }
-@keyframes info-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }

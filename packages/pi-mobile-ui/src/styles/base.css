@@ -1,10 +1,11 @@
-* { box-sizing: border-box; outline: none; }
+* { box-sizing: border-box; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 html, body, .root { margin: 0; height: 100%; background: var(--bg); color: var(--text); user-select: none; -webkit-user-select: none; }
 .root { overflow: clip; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: none; padding: 0; text-align: inherit; }
-:where(button) { background: none; transition: background-color 280ms ease; }
-:where(button)[data-pressed] { background-color: var(--accent-soft); transition: none; }
+:where(button) { background: none; }
+:where(button)[data-pressed] { background-color: var(--accent-soft); }
 button:disabled { opacity: 0.4; cursor: default; }
 input::placeholder, textarea::placeholder { color: var(--faint); }
 ::selection { background: var(--accent-soft); }

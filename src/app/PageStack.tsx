@@ -1,17 +1,16 @@
 import { type ReactNode, type TouchEvent, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type Source, useLast } from "pi-mobile-ui/store";
 import { haptic, isBack } from "pi-mobile-ui/platform";
-import { ownsSidewaysDrag } from "./SidePanel.tsx";
 import { intentOf, Motion, positionAfter, type Sample, sampled, type Side, settlesOpen, towardOpen, velocityOf } from "pi-mobile-ui/gesture";
 
 type StackPage = { key: string; content: ReactNode; onBack: () => void };
 
 class StackMotion extends Motion {
 	#open: boolean | undefined;
+	#top: HTMLElement | undefined;
 
 	constructor(
 		private readonly base: HTMLElement,
-		private readonly top: () => HTMLElement | null,
 		settled: (open: boolean) => void,
 	) {
 		super(settled);
@@ -27,13 +26,29 @@ class StackMotion extends Motion {
 		this.settle(open);
 	}
 
+	attachTop(top: HTMLElement): () => void {
+		this.#top = top;
+		this.render(this.position());
+		return () => { this.#top = undefined; };
+	}
+
 	protected reveal(): void {}
 
 	protected render(position: number): void {
 		this.base.style.setProperty("--stack", String(position));
-		this.top()?.style.setProperty("--stack", String(position));
-		this.top()?.toggleAttribute("data-shown", position > 0);
+		this.#top?.style.setProperty("--stack", String(position));
+		this.#top?.toggleAttribute("data-shown", position > 0);
 	}
+}
+
+function ownsSidewaysDrag(target: EventTarget | null, dx: number): boolean {
+	if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true'], [data-layer]")) return true;
+	for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {
+		const room = element.scrollWidth - element.clientWidth;
+		if (room <= 1 || !/auto|scroll/.test(getComputedStyle(element).overflowX)) continue;
+		if (dx < 0 ? element.scrollLeft < room - 1 : element.scrollLeft > 0) return true;
+	}
+	return false;
 }
 
 type Drag = { from: number; fromX: number; width: number; samples: Sample[] };
@@ -41,7 +56,6 @@ type Gesture = { x: number; y: number; at: number; ignored: boolean; drag?: Drag
 
 export function PageStack({ side, opened, top, children }: { side: Side; opened: Source<boolean>; top: StackPage | undefined; children: ReactNode }) {
 	const open = useSyncExternalStore(opened.subscribe, opened.read);
-	const topElement = useRef<HTMLDivElement>(null);
 	const motion = useRef<StackMotion>(undefined);
 	const [mounted, setMounted] = useState(false);
 	if (open && !mounted) setMounted(true);
@@ -49,9 +63,10 @@ export function PageStack({ side, opened, top, children }: { side: Side; opened:
 	const latest = useRef({ top, opened });
 	latest.current = { top, opened };
 
+	const attachTop = useCallback((element: HTMLDivElement) => motion.current?.attachTop(element), []);
 	const attach = useCallback((base: HTMLDivElement) => {
 		const source = latest.current.opened;
-		const created = new StackMotion(base, () => topElement.current, (stays) => {
+		const created = new StackMotion(base, (stays) => {
 			if (!stays) setMounted(false);
 		});
 		motion.current = created;
@@ -113,7 +128,7 @@ export function PageStack({ side, opened, top, children }: { side: Side; opened:
 			</div>
 			{open || mounted ? (
 				<div
-					ref={topElement}
+					ref={attachTop}
 					className="stack-top"
 					inert={!open}
 					data-back={open || undefined}

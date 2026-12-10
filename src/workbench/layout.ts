@@ -12,13 +12,6 @@ export function layoutAt(width: number, height: number): Layout {
 	return width >= COLUMNS_MIN_WIDTH ? "columns" : "stacked";
 }
 
-const PHONE_ONLY = ["drawer", "workspace"] as const;
-
-export function shownOverlay<O extends string>(overlay: O | undefined, layout: Layout): O | undefined {
-	if (layout === "phone" || overlay === undefined) return overlay;
-	return PHONE_ONLY.some((only) => only === overlay) ? undefined : overlay;
-}
-
 export const layout: Source<Layout> = {
 	subscribe: (changed) => {
 		window.addEventListener("resize", changed);

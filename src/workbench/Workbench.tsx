@@ -1,12 +1,11 @@
 import type { ConversationId } from "@earendil-works/pi-durable";
 import { FileText, Globe, type LucideIcon, SquareTerminal, Table } from "lucide-react";
-import { type ReactNode, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { Bot } from "../agent/bots.ts";
 import type { AgentRuntime } from "../runtime/runtime.ts";
 import type { Workspace } from "../agent/sandbox/workspace.ts";
 import { BotAvatar } from "../agent/BotAvatar.tsx";
 import { CLOCK } from "pi-mobile-base/time";
-import { ChevronIcon } from "pi-mobile-ui/elements";
 import { callLabel, doing } from "../app/chat/Message.tsx";
 import type { Board, Card, Group } from "./board.ts";
 import { Stage, type StageActions } from "./Stage.tsx";
@@ -80,9 +79,6 @@ export function Workbench({
 	runtime,
 	conversation,
 	load,
-	info,
-	onInfo,
-	onCloseInfo,
 	picked,
 	actions,
 }: {
@@ -91,9 +87,6 @@ export function Workbench({
 	runtime: AgentRuntime;
 	conversation: ConversationId;
 	load: () => Promise<Workspace | undefined>;
-	info: ReactNode | undefined;
-	onInfo: () => void;
-	onCloseInfo: () => void;
 	picked: { path: string; text: string } | undefined;
 	actions: StageActions;
 }) {
@@ -102,11 +95,10 @@ export function Workbench({
 	return (
 		<section className="bench" aria-label="工作台">
 			<div className="bench-head">
-				<button type="button" className="bench-who" aria-expanded={info !== undefined} onClick={info === undefined ? onInfo : onCloseInfo}>
+				<div className="bench-who">
 					{bot ? <BotAvatar bot={bot} size={24} /> : null}
 					<span className="bench-name">{bot?.name ?? "Bot"}</span>
-					<ChevronIcon open size={12} />
-				</button>
+				</div>
 				<span className="bench-count">
 					{summaryOf(board).map((part) => (
 						<span key={part}>{part}</span>
@@ -127,14 +119,6 @@ export function Workbench({
 						</section>
 					))}
 				</div>
-			) : null}
-			{info !== undefined ? (
-				<>
-					<button type="button" className="bench-scrim" aria-label="關閉" onClick={onCloseInfo} />
-					<div className="bench-info" role="dialog" aria-label={`${bot?.name ?? "Bot"} 的資訊`}>
-						{info}
-					</div>
-				</>
 			) : null}
 		</section>
 	);

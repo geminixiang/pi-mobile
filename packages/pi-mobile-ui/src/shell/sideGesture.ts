@@ -21,10 +21,8 @@ export function towardOpen(side: Side, dx: number): number {
 	return side === "left" ? dx : -dx;
 }
 
-export type Range = { min: number; max: number };
-
-export function positionAfter(side: Side, from: number, dx: number, width: number, range: Range = { min: 0, max: 1 }): number {
-	return Math.min(range.max, Math.max(range.min, from + towardOpen(side, dx) / width));
+export function positionAfter(side: Side, from: number, dx: number, width: number): number {
+	return Math.min(1, Math.max(0, from + towardOpen(side, dx) / width));
 }
 
 export function velocityOf(samples: readonly Sample[], releasedAt: number): number {
@@ -68,24 +66,21 @@ export abstract class Motion {
 	}
 
 	settle(open: boolean): void {
-		this.settleTo(open ? 1 : 0);
-	}
-
-	settleTo(target: number): void {
 		this.#stop();
-		const open = target > 0;
+		const target = open ? 1 : 0;
 		if (open) this.reveal(true);
 		const from = this.#position;
+		const animate = from !== target && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 		const started = performance.now();
 		const step = (now: number) => {
-			const progress = from === target ? 1 : (now - started) / SETTLE_MS;
+			const progress = animate ? (now - started) / SETTLE_MS : 1;
 			this.#place(from + (target - from) * settleCurve(progress));
 			if (progress < 1) return;
 			this.#stop();
 			if (!open) this.reveal(false);
 			this.#settled?.(open);
 		};
-		if (from !== target) this.#cancel = eachFrame(step);
+		if (animate) this.#cancel = eachFrame(step);
 		step(started);
 	}
 

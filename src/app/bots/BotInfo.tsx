@@ -9,7 +9,7 @@ import type { ToolsetState } from "../../agent/toolsets.ts";
 import { BotAvatar } from "../../agent/BotAvatar.tsx";
 import { ContextCard } from "./ContextCard.tsx";
 import { PrepareStatus, usePrepare } from "../settings/HostsGroup.tsx";
-import { CheckIcon, ChevronIcon, PencilIcon, RowList } from "pi-mobile-ui/elements";
+import { BackIcon, CheckIcon, ChevronIcon, PencilIcon, RowList } from "pi-mobile-ui/elements";
 import { Sheet } from "pi-mobile-ui/shell";
 import { TriggerList } from "../../triggers/TriggerList.tsx";
 import { messageOf } from "pi-mobile-base/promise";
@@ -123,7 +123,7 @@ function LinkSheets({
 	);
 }
 
-function Section({ title, problem, children }: { title: string; problem?: Problem; children: ReactNode }) {
+function Section({ title, problem, children }: { title: string; problem: Problem | undefined; children: ReactNode }) {
 	return (
 		<section className="panel-section">
 			<h3 className="strip-label">{title}</h3>
@@ -135,7 +135,7 @@ function Section({ title, problem, children }: { title: string; problem?: Proble
 
 type Problem = { section: string; text: string };
 
-export function BotPanel({
+export function BotInfo({
 	open,
 	bot,
 	runtime,
@@ -146,6 +146,7 @@ export function BotPanel({
 	busy,
 	actions,
 	onClose,
+	onChat,
 }: {
 	open: boolean;
 	bot: Bot | undefined;
@@ -157,6 +158,7 @@ export function BotPanel({
 	busy: boolean;
 	actions: PanelActions;
 	onClose: () => void;
+	onChat: () => void;
 }) {
 	const [problem, setProblem] = useState<Problem>();
 	const [compacting, setCompacting] = useState(false);
@@ -194,93 +196,97 @@ export function BotPanel({
 	const memoryCount = memory.split("\n").filter((line) => line.trim()).length;
 
 	return (
-		<div className="panel">
-			<button type="button" className="panel-bot" onClick={run(actions.edit)}>
-				<BotAvatar bot={bot} size={48} />
-				<span className="panel-bot-text">
-					<span className="panel-bot-name">
-						{bot.name}
-						<PencilIcon size={14} />
+		<div className="bot-info-page">
+			<header className="bar bot-info-head">
+				<button type="button" className="icon-button" aria-label="返回 Bot 列表" onClick={onClose}><BackIcon /></button>
+				<h1>Bot 資訊</h1>
+				<button type="button" className="bot-info-chat" onClick={onChat}>對話</button>
+			</header>
+			<div className="panel">
+				<button type="button" className="panel-bot" onClick={run(actions.edit)}>
+					<BotAvatar bot={bot} size={48} />
+					<span className="panel-bot-text">
+						<span className="panel-bot-name">
+							{bot.name}
+							<PencilIcon size={14} />
+						</span>
+						<span className="panel-bot-job">{bot.job || "一般助理"}</span>
 					</span>
-					<span className="panel-bot-job">{bot.job || "一般助理"}</span>
-				</span>
-			</button>
-			<LinksSection live={open} provider={model.provider} model={model.name} busy={busy} place={runtime.workplaces.at(String(bot.id))} onOpen={setLinkSheet}>
-				<LinkSheets
-					runtime={runtime}
-					bot={bot}
-					open={linkSheet}
-					model={model}
-					onModel={actions.model}
-					onClose={() => setLinkSheet(undefined)}
-					reload={reload}
-					onError={(text) => setProblem({ section: "連線", text })}
-				/>
-				{problem?.section === "連線" ? <span className="note error">{problem.text}</span> : null}
-			</LinksSection>
-
-			<Section title="能做什麼" problem={problem}>
-				<Abilities
-					toolsets={toolsets}
-					onToggle={toggle}
-					onAsk={(text) => {
-						onClose();
-						actions.ask(text);
-					}}
-				/>
-			</Section>
-
-			<Section title="上下文" problem={problem}>
-				<ContextCard runtime={runtime} botId={bot.id} open={open} view={view} context={context} compactAt={compactAt} />
-				<div className="inline-verbs">
-					<button
-						type="button"
-						disabled={compacting}
-						onClick={() => {
-							setCompacting(true);
-							void actions
-								.compact()
-								.then((done) => showCompacted(done ? "已壓縮" : "還不用壓縮"), failIn("上下文"))
-								.finally(() => setCompacting(false));
-						}}
-					>
-						{compacting ? "壓縮中…" : (compacted ?? "壓縮")}
-					</button>
-					<button type="button" onClick={run(actions.reset)}>
-						新的上下文
-					</button>
-				</div>
-			</Section>
-
-			{native.has("Triggers") && mine.length > 0 ? (
-				<div className="trigger-panel">
-					<TriggerList triggers={mine} next={triggers.next} runs={runtime.triggers} onError={(text) => setProblem({ section: "自動化", text })} />
-					{problem?.section === "自動化" ? <div className="note error">{problem.text}</div> : null}
-				</div>
-			) : null}
-
-			<Section title="其他" problem={problem}>
-				<div className="panel-rows">
-					<button type="button" onClick={actions.memory}>
-						<span className="menu-text">記憶</span>
-						<span className="index-value">{memoryCount > 0 ? `${memoryCount} 條` : "還沒有"}</span>
-						<ChevronIcon />
-					</button>
-					<button type="button" onClick={() => setSkillsOpen(true)}>
-						<span className="menu-text">技能</span>
-						<span className="index-value">{skillCount > 0 ? `${skillCount} 個` : "還沒有"}</span>
-						<ChevronIcon />
-					</button>
-				</div>
-			</Section>
-
-			{botId === undefined ? null : <SkillsSheet skills={runtime.skills} bot={botId} open={skillsOpen} onClose={() => setSkillsOpen(false)} />}
-
-			{actions.emptyFolder ? (
-				<button type="button" className="danger-verb" onClick={() => void actions.emptyFolder?.().then((done) => done && showEmptied("已清空"), failIn("其他"))}>
-					{emptied ?? "清空資料夾"}
 				</button>
-			) : null}
+				<LinksSection live={open} provider={model.provider} model={model.name} busy={busy} place={runtime.workplaces.at(String(bot.id))} onOpen={setLinkSheet}>
+					<LinkSheets
+						runtime={runtime}
+						bot={bot}
+						open={linkSheet}
+						model={model}
+						onModel={actions.model}
+						onClose={() => setLinkSheet(undefined)}
+						reload={reload}
+						onError={(text) => setProblem({ section: "連線", text })}
+					/>
+					{problem?.section === "連線" ? <span className="note error">{problem.text}</span> : null}
+				</LinksSection>
+
+				<Section title="能做什麼" problem={problem}>
+					<Abilities
+						toolsets={toolsets}
+						onToggle={toggle}
+						onAsk={actions.ask}
+					/>
+				</Section>
+
+				<Section title="上下文" problem={problem}>
+					<ContextCard runtime={runtime} botId={bot.id} open={open} view={view} context={context} compactAt={compactAt} />
+					<div className="inline-verbs">
+						<button
+							type="button"
+							disabled={compacting}
+							onClick={() => {
+								setCompacting(true);
+								void actions
+									.compact()
+									.then((done) => showCompacted(done ? "已壓縮" : "還不用壓縮"), failIn("上下文"))
+									.finally(() => setCompacting(false));
+							}}
+						>
+							{compacting ? "壓縮中…" : (compacted ?? "壓縮")}
+						</button>
+						<button type="button" onClick={run(actions.reset)}>
+							新的上下文
+						</button>
+					</div>
+				</Section>
+
+				{native.has("Triggers") && mine.length > 0 ? (
+					<div className="trigger-panel">
+						<TriggerList triggers={mine} next={triggers.next} runs={runtime.triggers} onError={(text) => setProblem({ section: "自動化", text })} />
+						{problem?.section === "自動化" ? <div className="note error">{problem.text}</div> : null}
+					</div>
+				) : null}
+
+				<Section title="其他" problem={problem}>
+					<div className="panel-rows">
+						<button type="button" onClick={actions.memory}>
+							<span className="menu-text">記憶</span>
+							<span className="index-value">{memoryCount > 0 ? `${memoryCount} 條` : "還沒有"}</span>
+							<ChevronIcon />
+						</button>
+						<button type="button" onClick={() => setSkillsOpen(true)}>
+							<span className="menu-text">技能</span>
+							<span className="index-value">{skillCount > 0 ? `${skillCount} 個` : "還沒有"}</span>
+							<ChevronIcon />
+						</button>
+					</div>
+				</Section>
+
+				{botId === undefined ? null : <SkillsSheet skills={runtime.skills} bot={botId} open={skillsOpen} onClose={() => setSkillsOpen(false)} />}
+
+				{actions.emptyFolder ? (
+					<button type="button" className="danger-verb" onClick={() => void actions.emptyFolder?.().then((done) => done && showEmptied("已清空"), failIn("其他"))}>
+						{emptied ?? "清空資料夾"}
+					</button>
+				) : null}
+			</div>
 		</div>
 	);
 }

@@ -49,28 +49,12 @@ function isInlineStyle(node: Node): boolean {
 	});
 }
 
-const OLD_BOXES = new Set(["menu", "group"]);
-
-const SPACES = /\s+/;
-
-function texts(node: Node): string[] {
-	if (node.type === "Literal") return typeof node.value === "string" ? [node.value] : [];
-	if (node.type === "TemplateElement") return isNode(node.value) && typeof node.value.cooked === "string" ? [node.value.cooked] : [];
-	return children(node).flatMap(texts);
-}
-
-function classNames(node: Node): string[] {
-	if (node.type !== "JSXAttribute" || !isNode(node.name) || node.name.name !== "className" || !isNode(node.value)) return [];
-	return texts(node.value).flatMap((text) => text.split(SPACES));
-}
-
 function rule(node: Node, explained: boolean): string | undefined {
 	if (node.type === "TSAsExpression" && !isConstAssertion(node) && !explained) return "as cast without a why: line above it";
 	if (node.type === "TSTypeAssertion") return "<T> cast";
 	if (node.type === "TSNonNullExpression") return "non-null assertion";
 	if (node.type === "TSAnyKeyword") return "any";
 	if (node.type === "CallExpression" && isSwallowingCatch(node)) return "catch that swallows the error";
-	if (classNames(node).some((name) => OLD_BOXES.has(name))) return "a .menu or .group box around a list: put the list on the background with RowList (pi-mobile-ui/elements), as DESIGN.md § Components says";
 	if (isInlineStyle(node)) return "inline style other than a custom property: put it in the stylesheet beside the component, or pass a --custom-property the stylesheet reads (CSS skill)";
 	return undefined;
 }
@@ -506,7 +490,7 @@ function sheetImportRule(): Finding[] {
 }
 
 // why: counts let declarations in src/ and the packages, which only goes down: a value that changes is a const computed again or a reducer
-const LETS = 114;
+const LETS = 111;
 const LET = /^\s*(?:export )?let /gm;
 
 function letRule(): Finding[] {
@@ -544,9 +528,9 @@ const LONG_FILES: Record<string, number> = {
 	"src/mcp/mcp.ts": 473,
 	"src/runtime/runtime.ts": 558,
 	"src/tw-stocks/tool.ts": 465,
-	"src/app/App.tsx": 514,
+	"src/app/App.tsx": 443,
 	"src/app/chat/Chat.tsx": 419,
-	"src/app/bots/Links.tsx": 435,
+	"src/app/bots/Links.tsx": 411,
 	"src/app/chat/Message.tsx": 515,
 	"src/app/settings/Settings.tsx": 417,
 	"src/triggers/runs.ts": 529,
@@ -707,7 +691,7 @@ function generalAgentRule(): Finding[] {
 		);
 }
 
-const AGENTS_WORDS = 2778;
+const AGENTS_WORDS = 2713;
 
 function agentsSizeRule(): Finding[] {
 	const words = readFileSync("AGENTS.md", "utf8").split(/\s+/u).filter(Boolean).length;

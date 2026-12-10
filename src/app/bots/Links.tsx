@@ -174,7 +174,7 @@ export function LinksSection({
 	const computer: Computer | undefined =
 		place?.kind === "computer" ? { name: place.computer.name, line: host?.kind === "lost" && !online ? "idle" : hostLine(host), rates: hostRates } : place?.kind === "missing" ? { name: "已移除的電腦", line: "down", rates: STILL } : undefined;
 	return (
-		<section className="links" data-model={reach.kind === "down" ? "down" : back ? "back" : "up"} data-busy={busy || undefined} data-live={live || undefined}>
+		<section className="links" data-model={reach.kind === "down" ? "down" : back ? "back" : "up"} data-busy={busy || undefined}>
 			<div className="links-label">
 				<h3 className="strip-label">連線</h3>
 				{online ? null : <span className="links-via offline">沒有網路</span>}
@@ -188,22 +188,10 @@ export function LinksSection({
 						<line x1="88" y1="48" x2="112" y2="48" />
 						<path d="M77 42l-3 12M84 42l-3 12" />
 					</g>
-					<g className="links-flow right" data-on={down > 0 || undefined}>
-						<rect x="50" y="46" width="9" height="4" rx="2" />
-						<rect x="50" y="46" width="9" height="4" rx="2" />
-						<rect x="50" y="46" width="9" height="4" rx="2" />
-						<rect x="50" y="46" width="9" height="4" rx="2" />
-					</g>
-					<g className="links-probe">
-						<circle cx="108" cy="48" r="4" />
-						<circle cx="108" cy="48" r="4" />
-					</g>
-
 					<circle className="links-pi" cx="140" cy="48" r="25" />
 					<rect className="links-phone" x="131" y="34" width="18" height="28" rx="4.5" />
 					<path className="links-phone" d="M137.5 38h5M138 58.5h4" />
 
-					<circle className="links-ping" cx="26" cy="48" r="20" />
 					<circle className="links-burst" cx="26" cy="48" r="20" />
 					<g className="links-model">
 						<circle className="links-node" cx="26" cy="48" r="20" />
@@ -250,14 +238,6 @@ function ComputerLink({ computer }: { computer: Computer }) {
 				<line x1="210" y1="48" x2="234" y2="48" />
 				<path d="M199 42l-3 12M206 42l-3 12" />
 			</g>}
-			<g className="links-flow right sent" data-on={up > 0 || undefined}>
-				<rect x="170" y="42" width="8" height="4" rx="2" />
-				<rect x="170" y="42" width="8" height="4" rx="2" />
-			</g>
-			<g className="links-flow left" data-on={down > 0 || undefined}>
-				<rect x="224" y="50" width="8" height="4" rx="2" />
-				<rect x="224" y="50" width="8" height="4" rx="2" />
-			</g>
 			<circle className="links-node" cx="254" cy="48" r="20" />
 			<rect className="links-screen" x="241" y="42" width="26" height="10" rx="3" />
 			<path className="links-stand" d="M245 56h18" />
@@ -303,7 +283,7 @@ function StatusRow({ row, onRetry }: { row: Row; onRetry: () => void }) {
 		case "offline":
 			return (
 				<div className="links-row down">
-					<i className="links-dot radar" />
+					<i className="links-dot" />
 					沒有網路
 				</div>
 			);
@@ -313,7 +293,7 @@ function StatusRow({ row, onRetry }: { row: Row; onRetry: () => void }) {
 		case "host-lost":
 			return (
 				<div className="links-row down">
-					<i className={row.kind === "model-down" ? "links-dot radar" : "links-dot"} />
+					<i className="links-dot" />
 					<b>{CLOCK.format(row.kind === "model-down" ? row.since : row.at)}</b>
 					<small>{row.kind === "model-down" ? "起 · 偵測中" : "電腦斷線"}</small>
 					<button type="button" className="links-retry" onClick={onRetry}>
@@ -328,7 +308,7 @@ function StatusRow({ row, onRetry }: { row: Row; onRetry: () => void }) {
 		case "host-waiting":
 			return (
 				<div className="links-row waiting">
-					<i className="links-dot radar" />
+					<i className="links-dot" />
 					<b>{CLOCK.format(row.since)}</b>
 					<small>起 · {row.offline ? "等網路" : "重新連線電腦"}</small>
 				</div>
@@ -345,11 +325,7 @@ function StatusRow({ row, onRetry }: { row: Row; onRetry: () => void }) {
 		case "busy":
 			return (
 				<div className="links-row">
-					<span className="links-bars">
-						<i />
-						<i />
-						<i />
-					</span>
+					<i className="links-dot" />
 					回覆中
 				</div>
 			);

@@ -12,7 +12,7 @@ import { messageOf, orLogged } from "pi-mobile-base/promise";
 import { questionStates } from "../interaction/answers.ts";
 import { inboxFile } from "../scanner-plugin.ts";
 import { isConfigured, type Settings, SettingsStore } from "../settings.ts";
-import { after, afterPaint, type Cancel } from "pi-mobile-base/time";
+import { after, type Cancel } from "pi-mobile-base/time";
 import { listenForOpenLinks, processTriggerEvents, type SharedItem } from "../triggers/events.ts";
 import { Triggers } from "../triggers/plugin.ts";
 import { onResume } from "pi-mobile-ui/platform";
@@ -21,7 +21,7 @@ import { sweepBotData } from "./bot-data.ts";
 import type { Notice } from "./chat/Chat.tsx";
 import type { SharedKind } from "./chat/suggestions.tsx";
 import { loadDraftText, offerFiles, saveDraftText } from "./chat/drafts.ts";
-import type { Place } from "./SidePanel.tsx";
+import { routeStep, type Navigation, type Route } from "./route.ts";
 import { openAppStorage } from "./storage.ts";
 
 const LAST_BOT_KEY = "pi-mobile.lastBot";
@@ -30,9 +30,7 @@ const SWEEP_AFTER_MS = 10_000;
 const MAX_NOTICES = 3;
 const SETTINGS_APPLY_MS = 800;
 
-type Overlay = "drawer" | "panel" | "model" | "settings" | "botMemory" | "workspace" | undefined;
-
-type Opening = { draft?: string; files?: readonly File[]; shared?: SharedKind; focus?: boolean; keepOverlay?: boolean };
+type Opening = { draft?: string; files?: readonly File[]; shared?: SharedKind; focus?: boolean; to?: "chat" | "info" | "memory" | "keep" };
 
 type Session = {
 	settings: Settings | undefined;
@@ -44,7 +42,7 @@ type Session = {
 	opening: ConversationId | undefined;
 	chatKey: number;
 	pending: { shared?: SharedKind; focus: boolean };
-	overlay: Overlay;
+	route: Route;
 	sharing: { draft: string; files: File[] } | undefined;
 	openItem: string | undefined;
 	notices: readonly Notice[];
@@ -66,13 +64,12 @@ const store = cell<Session>({
 	opening: undefined,
 	chatKey: 0,
 	pending: { focus: false },
-	overlay: undefined,
+	route: "chat",
 	sharing: undefined,
 	openItem: undefined,
 	notices: [],
 });
 let noticed = 0;
-let closing: Cancel | undefined;
 let stopView: Cancel | undefined;
 
 function set(change: Partial<Session>): void {
@@ -84,11 +81,7 @@ function set(change: Partial<Session>): void {
 export const session = store.read;
 export const watchSession = store.subscribe;
 
-const placed = (panel: Overlay, page: Overlay): Source<Place> => ({ subscribe: watchSession, read: () => (session().overlay === page ? "deep" : session().overlay === panel ? "open" : "closed") });
-
-export const leftPanel = placed("drawer", "settings");
-export const rightPanel = placed("panel", "botMemory");
-export const memoryPage: Source<boolean> = { subscribe: watchSession, read: () => session().overlay === "botMemory" };
+export const memoryPage: Source<boolean> = { subscribe: watchSession, read: () => session().route === "memory" };
 
 export const sharedKind = (files: readonly File[]): SharedKind => (files.length === 0 ? "text" : files.every((file) => file.type.startsWith("image/")) ? "image" : "file");
 
@@ -105,12 +98,16 @@ export function dismissNotices(ids: readonly number[]): void {
 	set({ notices: session().notices.filter((notice) => !ids.includes(notice.id)) });
 }
 
-export function show(overlay: Overlay): void {
-	const { overlay: current, runtime, controller } = session();
-	if (overlay === current) return;
-	if (overlay === "panel" && controller) runtime?.workplaces.check(String(controller.id));
-	set({ overlay });
+function navigate(action: Navigation): void {
+	const current = session().route;
+	const route = routeStep(current, action);
+	if (route === current) return;
+	set({ route });
+	if (route === "chat" || route === "info") markSeen();
 }
+
+export const go = (to: Route) => navigate({ type: "go", to });
+export const back = () => navigate({ type: "back" });
 
 export const stopSharing = () => set({ sharing: undefined });
 export const closeItem = () => set({ openItem: undefined });
@@ -132,7 +129,7 @@ async function saveSettings(edited: Settings): Promise<Settings> {
 export async function saveAndRestart(edited: Settings): Promise<void> {
 	const next = await saveSettings(edited);
 	if (!isConfigured(next)) return;
-	show(undefined);
+	go("chat");
 	await applySettings(next, true);
 }
 
@@ -167,36 +164,31 @@ async function applySettings(next: Settings, blank: boolean): Promise<void> {
 	await start(next);
 }
 
-export async function open(id: ConversationId, { draft, files, shared, focus, keepOverlay }: Opening = {}): Promise<void> {
+export async function open(id: ConversationId, { draft, files, shared, focus, to = "chat" }: Opening = {}): Promise<void> {
 	const { runtime, controller } = session();
 	if (!runtime) return;
-	if (!keepOverlay) show(undefined);
-	if (id === controller?.id && draft === undefined) return markSeen();
-	controller?.dispose();
+	if (id === controller?.id && draft === undefined && !files?.length && !focus) {
+		if (to === "keep" || to === session().route) return markSeen();
+		return go(to);
+	}
 	const next = await runtime.openConversation(id);
+	controller?.dispose();
 	localStorage.setItem(LAST_BOT_KEY, String(id));
 	if (draft) saveDraftText(String(id), [loadDraftText(String(id)), draft].filter(Boolean).join("\n\n"));
 	if (files?.length) offerFiles(String(id), files);
 	stopView?.();
-	set({ controller: next, view: undefined, asking: false, chatKey: session().chatKey + 1, pending: { shared, focus: Boolean(focus || draft) } });
+	const current = session();
+	const route = to === "keep" ? current.route : routeStep(current.route, { type: "go", to });
+	set({ controller: next, view: undefined, asking: false, chatKey: current.chatKey + 1, pending: { shared, focus: Boolean(focus || draft) }, route });
 	stopView = next.subscribe((view) => session().controller === next && see(view));
 	markSeen();
 	void runtime.forms.load(id).catch((error: unknown) => notify(messageOf(error)));
 }
 
-export function choose(id: ConversationId): void {
-	closing?.();
+export function choose(id: ConversationId, to: "chat" | "info" | "memory"): void {
+	if (session().opening !== undefined) return;
 	set({ opening: id });
-	const settle = () => set({ opening: undefined, overlay: undefined });
-	void open(id, { keepOverlay: true }).then(
-		() => {
-			if (session().opening === id) closing = afterPaint(settle);
-		},
-		(error: unknown) => {
-			settle();
-			throw error;
-		},
-	);
+	void open(id, { to }).catch((error: unknown) => notify(messageOf(error))).finally(() => set({ opening: undefined }));
 }
 
 export function leave(id: ConversationId): void {
@@ -221,7 +213,7 @@ async function openLast(): Promise<void> {
 	if (!runtime || controller) return;
 	const items = await runtime.bots();
 	const target = lastBot(items) ?? items[0];
-	if (target) await open(target.id, { keepOverlay: true });
+	if (target) await open(target.id, { to: "keep" });
 }
 
 function markSeen(): void {
@@ -229,7 +221,7 @@ function markSeen(): void {
 	if (!controller) return;
 	const id = String(controller.id);
 	runtime?.workplaces.check(id);
-	if (native.implements(Triggers.seen)) void Triggers.seen({ conversation: id });
+	if (session().route === "chat" && native.implements(Triggers.seen)) void Triggers.seen({ conversation: id });
 }
 
 async function start(next: Settings): Promise<void> {
@@ -244,7 +236,7 @@ async function start(next: Settings): Promise<void> {
 			onReport: notify,
 			openUrl: (url) => System.openExternal({ url }),
 			notify: async (title, text, conversationId, bot) => {
-				if (session().controller?.id === conversationId && (await inForeground())) return "watching";
+				if (session().route === "chat" && session().controller?.id === conversationId && (await inForeground())) return "watching";
 				if (!native.implements(Triggers.notify)) return "off";
 				const { shown } = await Triggers.notify({ title, text, conversation: String(conversationId), ...(bot ? { bot: bot.name, avatar: bot.avatar } : {}) });
 				return shown ? "shown" : "off";

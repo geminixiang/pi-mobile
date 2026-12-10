@@ -8,10 +8,7 @@ CDP_PORT=$PORT ./test/device/ui.sh "async () => {
 	const rt = window.piRuntime;
 	await until(() => rt, 40000);
 	const open = async (name) => {
-		document.querySelector('.brand-button').click();
-		await sleep(600);
-		[...document.querySelectorAll('.drawer-open')].find((b) => b.textContent.includes(name)).click();
-		await sleep(1500);
+		await openBot(name);
 	};
 	const prompt = async (name) => {
 		await open(name);

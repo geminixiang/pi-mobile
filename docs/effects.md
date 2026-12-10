@@ -22,7 +22,7 @@
 | 回到前景時重讀原生的狀態 | `useSubscribed(initial, resumed(read), deps)`（`pi-mobile-ui/platform`）；只聽回到前景用 `onResume(run)` |
 | 隨時間變的值（時鐘、顯示兩秒、淡出之後） | 一個 store，它的 subscribe 啟動 `every`、`after` 或 `eachFrame` 並回傳取消：`useNow`（`src/jobs/JobsContext.ts`）、`useBriefly`、`useExpired`（`pi-mobile-ui/store`）、`useSmoothText`（`src/app/chat/streaming.tsx`） |
 | 跟著一個 DOM 元素的事（量尺寸、出現時聚焦、`ResizeObserver`、`MutationObserver`、聽 `window` 的事件、離開時存檔或中止） | `useCallback(…, [])` 的 ref callback，回傳 cleanup；要用到的 props 從 render 時寫入的 ref 讀（`latest.current`） |
-| prop 變了要做事（面板開關的動畫和焦點、瀏覽器面板開關時的原生呼叫） | 不要等 render：讓狀態的擁有者可以訂閱（`Source<T>`：`{ subscribe, read }`，`pi-mobile-ui/store`），做事的物件在自己元素的 ref callback 裡訂閱它，在 listener 裡反應。`SidePanel` 的 `place`、`PageStack` 的 `opened`、`BrowserSheet` 的 `screen` 都是這樣；元件自己的狀態要給別人跟時用 `useStore` 回傳的第三個值，或 `cell(initial)` |
+| prop 變了要做事（面板開關的動畫和焦點、瀏覽器面板開關時的原生呼叫） | 不要等 render：讓狀態的擁有者可以訂閱（`Source<T>`：`{ subscribe, read }`，`pi-mobile-ui/store`），做事的物件在自己元素的 ref callback 裡訂閱它，在 listener 裡反應。`PageStack` 的 `opened`、`BrowserSheet` 的 `screen` 都是這樣；元件自己的狀態要給別人跟時用 `useStore` 回傳的第三個值，或 `cell(initial)` |
 | 一個狀態轉換要帶副作用（瀏覽器面板開了要截圖、關了要收起原生畫面） | 在做轉換的那個函式裡做：`step(event)` 算出前後兩個狀態，再照差異反應（`BrowserSheet.tsx`） |
 | 元素換了內容要重做（換一張圖、換一段 Mermaid） | 給元素 `key`，讓它的出現就是觸發（`Mermaid`、`FileViewer` 的圖片） |
 | 交給剛要掛上的元件的東西（分享進來的檔案） | 信箱：送的人先放著（`offerFiles`），元件訂閱時領走（`receiveDrafts`，`src/app/chat/drafts.ts`） |

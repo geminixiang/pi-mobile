@@ -101,7 +101,7 @@ node test/perf/run.ts --serial <serial> --label after --compare test/perf/out/be
 node test/perf/fixture.ts teardown <serial>                 # 移除 Bot、provider 和它的 key
 ```
 
-- 場景：`scroll`（往上 3 次、往下 3 次 fling）、`stream`（停在底部串流約 10,000 字、42 秒，每 150 ms 一批）、`streamscroll`（串流中來回捲）、`typing`（輸入框打 30 個字，每 120 ms 一個，用 DevTools 的按鍵事件直接送進 WebView：`adb input text` 會先進手機的輸入法，中文輸入法下量到的是組字，不是 app）、`panel`（側欄開關 3 次）。`--scenes` 可以只跑其中幾個。
+- 場景：`scroll`（往上 3 次、往下 3 次 fling）、`stream`（停在底部串流約 10,000 字、42 秒，每 150 ms 一批）、`streamscroll`（串流中來回捲）、`typing`（輸入框打 30 個字，每 120 ms 一個，用 DevTools 的按鍵事件直接送進 WebView：`adb input text` 會先進手機的輸入法，中文輸入法下量到的是組字，不是 app）、`panel`（從對話開 Bot、進 Bot 資訊、滑回、回到對話，循環 3 次）。`--scenes` 可以只跑其中幾個。`panel` 原本開關舊側欄，保留舊紀錄但不把兩版的 `panel` 當成同一動作比較。
 - 量多少：平常的改動只跑它碰到的場景、量 3 次（`--scenes scroll,stream --runs 3`），例如對話裡的元件、樣式、圖表。每一幀都會跑的程式（串流渲染、捲動和手勢的處理、動畫、對話怎麼掛上每一則），以及從上次量過的那一版以來動過畫面的發版（`src/app/`、CSS、WebView 或原生畫面），才跑全部場景、各 5 次：零碎的改動各自在誤差內，累積起來的退化在發版前抓。整版都沒動到畫面的發版不量，在發版的 commit 寫明；下一次量的發版仍和上次量過的那一版比。
 - `gfxSlowMoving`、`gfxSlowMovingPct`、`gfxSlowAfterIdle` 把慢的幀（超過 1.5 個 vsync）分成兩種：離上一幀不到 4 個 vsync 的是連續動畫中的幀，看得出卡；之前閒了 4 個 vsync 以上的是閒置後的第一幀，GPU 已經降頻，常常慢，但畫面本來就停著，看不出來。`run.ts` 每 0.7 秒讀一次 `gfxinfo framestats`（只留最近 120 幀）拼出每一幀。目標仍然看 `gfxJankyPct`（全部的幀）；這兩個數字用來分辨掉的是哪一種（docs/research/streamscroll-perf.md）。「慢」是從 vsync 到畫完超過 12.5 ms，和 gfxinfo 的 deadline 不同（gfxinfo 容許排隊中的 buffer），所以 `panel` 這種一直在動的場景，`gfxSlowMoving` 會比 `gfxJankyPct` 算出的幀多。
 - 一幀的預算是 8.33 ms，超過 1.5 個 vsync（12.5 ms）就算掉幀。`gfx*` 來自 `dumpsys gfxinfo`，是畫面實際送出的幀，包含 compositor 和 GPU；`raf*`、`loaf*`、`input*` 是頁面的主執行緒（rAF 間隔、Long Animation Frames、Event Timing），用來找原因。
@@ -123,6 +123,6 @@ node test/perf/fixture.ts teardown ios
 ```
 
 - iPhone 連不到電腦的 `localhost`，ATS 又擋直連 `100.x` 的 HTTP，所以假模型聽在 tailnet IP、provider 用 tailnet 名稱。
-- 場景是 `scroll`、`stream`、`streamscroll`、`panel`；捲動和開關側欄由頁面上的程式做（`scrollBy` 平滑捲動、按鈕和 Escape），量不到手勢處理。`typing` 不跑：這台電腦沒辦法在 iPhone 上打字。
+- 場景是 `scroll`、`stream`、`streamscroll`、`panel`；捲動和進出 Bot 資訊由頁面上的程式做（`scrollBy` 平滑捲動、按鈕和返回鈕），量不到手勢處理。`typing` 不跑：這台電腦沒辦法在 iPhone 上打字。
 - 只有頁面的 `raf*`：WebKit 沒有 Long Animation Frames、Event Timing 也只有部分，更沒有 `gfxinfo`，所以 iPhone 的數字只跟 iPhone 自己比，不跟 S24 比。一幀的預算照頁面量到的更新率算（60 Hz 是 16.7 ms）。
-- 跑的時候 iPhone 要解鎖、pi 在前景、關掉低耗電模式；側欄開著時 `run.ts` 拒絕量。
+- 跑的時候 iPhone 要解鎖、pi 在前景、關掉低耗電模式；`run.ts` 要求開在測試效能的對話，且子頁已關閉。

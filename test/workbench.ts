@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { type Bench, benchOf, benchStep, emptyBench, FOLDER, fileKey, MAX_OPENED, pathOf } from "../src/workbench/bench.ts";
-import { layoutAt, shownOverlay, WIDE_MIN_HEIGHT, WIDE_MIN_WIDTH } from "../src/workbench/layout.ts";
+import { layoutAt, WIDE_MIN_HEIGHT, WIDE_MIN_WIDTH } from "../src/workbench/layout.ts";
+import { rootOf, routeStep, tabOf, type Route } from "../src/app/route.ts";
 import { inViewNote, inViewPart, inViewPath } from "../src/agent/in-view.ts";
 import type { Element, Root } from "hast";
 import { type BlockMarks, changed, linesOf, markBlocks, partLabel } from "../src/workbench/changes.ts";
@@ -23,10 +24,26 @@ const sizes: [string, number, number, ReturnType<typeof layoutAt>][] = [
 ];
 for (const [name, width, height, layout] of sizes) assert.equal(layoutAt(width, height), layout, name);
 
-assert.equal(shownOverlay("drawer", "phone"), "drawer");
-assert.equal(shownOverlay("workspace", "phone"), "workspace");
-for (const only of ["drawer", "workspace"]) assert.equal(shownOverlay(only, "columns"), undefined, only);
-for (const both of ["settings", "model", "panel", "botMemory"]) assert.equal(shownOverlay(both, "stacked"), both, both);
+const paths: readonly (readonly Route[])[] = [
+	["memory", "info", "bots", "inbox"],
+	["settings", "bots", "inbox"],
+	["workspace", "chat", "inbox"],
+	["inbox", "inbox"],
+];
+for (const path of paths) {
+	for (const [index, route] of path.slice(0, -1).entries()) {
+		const parent = path[index + 1];
+		assert.equal(routeStep(route, { type: "back" }), parent);
+		assert.equal(routeStep("chat", { type: "go", to: route }), route);
+		if (parent && parent !== "inbox") assert.equal(tabOf(route), tabOf(parent));
+	}
+}
+
+assert.equal(rootOf("workspace", true), "workspace");
+assert.equal(rootOf("workspace", false), undefined);
+assert.equal(tabOf("workspace"), "chat");
+assert.equal(rootOf("memory", true), "info");
+assert.equal(rootOf("memory", false), "info");
 
 const show = (bench: Bench, key: string, bot = "1") => benchStep(bench, { type: "show", bot, key });
 const close = (bench: Bench, key: string, bot = "1") => benchStep(bench, { type: "close", bot, key });

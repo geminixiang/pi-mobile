@@ -10,7 +10,7 @@
 
 - `src/ui/`（28 個檔案）已經是最底層，但 15 個資料夾直接用路徑引用它的內部檔案。
 - 對話三件（`Chat`、`Message`、`Composer`，共 1,370 行）和 pi-durable 綁在一起。
-- 側欄的位置分成三處：JS 在 `src/app/SidePanel.tsx`，手勢數學在 `src/ui/sideGesture.ts`，CSS 在 `styles.css`。
+- 側欄的位置分成三處：JS 在 當時的 SidePanel 元件，手勢數學在 `src/ui/sideGesture.ts`，CSS 在 `styles.css`。
 - `App.tsx` 用 `document.querySelector(".composer …")` 直接碰輸入框。
 - 效能和裝置腳本靠 class 名稱和元素結構找畫面（`.composer textarea`、`.transcript`），而且 `.transcript > :nth-last-child(n + 6)` 依賴「訊息是 transcript 的直接子元素」。
 - Capacitor 的 `android/`、`ios/` 用相對根目錄的 `node_modules` 路徑。

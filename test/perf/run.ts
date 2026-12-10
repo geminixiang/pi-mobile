@@ -17,6 +17,7 @@ const ios = args.includes("--ios");
 const serial = option("serial", process.env.ANDROID_SERIAL ?? "");
 const port = option("port", process.env.CDP_PORT ?? "9333");
 const label = option("label", "run");
+const fixture = option("bot", "測試效能");
 const runs = Number(option("runs", "5"));
 const IOS_SCENES: readonly Scene[] = ["scroll", "stream", "streamscroll", "panel"];
 const scenes = option("scenes", (ios ? IOS_SCENES : SCENES).join(",")).split(",") as Scene[];
@@ -179,11 +180,10 @@ function android(serial: string): Device {
 		readFrameTimings: () => frameTimings(adb("dumpsys", "gfxinfo", PACKAGE, "framestats")),
 		fling: async (_page, direction) => (direction === "older" ? swipe(540, 800, 540, 1900, 100) : swipe(540, 1900, 540, 800, 100)),
 		panel: async (page) => {
-			// why: a heads-up notification covers the header, so a tap there opened LINE mid-run (2026-11-25); click in the page instead
-			await page.eval(`button("Bot 列表").click(); return true;`);
-			await sleep(1200);
-			swipe(800, 1200, 50, 1200, 150);
-			await sleep(1200);
+			await openInfo(page);
+			const { x, y, width } = await page.eval<{ x: number; y: number; width: number }>(`const head = document.querySelector(".bot-info-head"); const r = head.getBoundingClientRect(); return { x: Math.round(r.left * devicePixelRatio), y: center(head).y, width: Math.round(r.width * devicePixelRatio) };`);
+			swipe(x + Math.round(width * 0.1), y, x + Math.round(width * 0.85), y, 150);
+			await resumeChat(page);
 		},
 		focusComposer: async (page) => {
 			const { x, y } = await page.eval<{ x: number; y: number }>(`return center(document.querySelector(".composer textarea"));`);
@@ -193,7 +193,25 @@ function android(serial: string): Device {
 	};
 }
 
-const LIST = `document.querySelector(".side-popup.side-left")`;
+async function openInfo(page: Page) {
+	await page.eval(`
+		document.querySelector("[data-tab=bots]").click();
+		if (!await until(() => document.querySelector(".bot-row-open[data-current]"), 5000)) throw new Error("No selected Bot row");
+		document.querySelector(".bot-row-open[data-current]").click();
+		if (!await until(() => document.querySelector(".bot-info-head")?.getBoundingClientRect().left < 1, 5000)) throw new Error("Bot 資訊 did not open");
+		await sleep(600);
+		return true;
+	`);
+}
+
+async function resumeChat(page: Page) {
+	await page.eval(`
+		if (!await until(() => !document.querySelector(".bot-info-head"), 5000)) throw new Error("Bot 資訊 did not close");
+		document.querySelector('[data-tab=chat]').click();
+		await sleep(600);
+		return true;
+	`);
+}
 
 const iphone: Device = {
 	model: () => Promise.resolve("iPhone"),
@@ -206,7 +224,9 @@ const iphone: Device = {
 		await page.eval(`transcript().scrollBy({ top: ${direction === "older" ? -1800 : 1800}, behavior: "smooth" }); return true;`);
 	},
 	panel: async (page) => {
-		await page.eval(`button("Bot 列表").click(); await sleep(1200); ${LIST}.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(1200); return true;`);
+		await openInfo(page);
+		await page.eval(`button("返回 Bot 列表").click(); return true;`);
+		await resumeChat(page);
 	},
 	focusComposer: () => Promise.reject(new Error("nothing can type on the iPhone from this Mac")),
 };
@@ -253,8 +273,12 @@ async function act(page: Page, scene: Scene) {
 }
 
 async function prepare(page: Page, scene: Scene) {
-	await page.eval(`await until(() => window.piController && !busy(), 60000); document.activeElement?.blur(); transcript().scrollTop = 1e9; await sleep(800); return true;`);
-	if (!(await page.eval<boolean>(`return ${LIST}.inert;`))) throw new Error("The Bot list is open: close it, or the scene measures the list instead of the conversation");
+	await page.eval(`
+		if (!await until(() => window.piController && !busy(), 60000)) throw new Error("Test Bot is not ready");
+		if (!transcript()?.getClientRects().length || document.querySelector(".stack-base[inert]")) throw new Error("Open the test Bot's 對話 and close all pages before measuring");
+		document.activeElement?.blur(); transcript().scrollTop = 1e9; await sleep(800);
+		return true;
+	`);
 	if (scene === "typing") await device.focusComposer(page);
 }
 
@@ -325,7 +349,7 @@ const checked = await page.eval<{ bot: string; rafHz: number }>(`
 	intervals.sort((a, b) => a - b);
 	return { bot: bot?.name ?? "", rafHz: Math.round(1000 / intervals[120]) };
 `);
-if (!/^(test|tmp|測試)/i.test(checked.bot)) throw new Error(`Open the test bot first (name starting test, tmp, or 測試); open is "${checked.bot}". See docs/development.md`);
+if (!/^(test|tmp|測試)/i.test(fixture) || checked.bot !== fixture) throw new Error(`Open the fixture Bot "${fixture}" in 對話; open is "${checked.bot}". See docs/development.md`);
 if (!ios && checked.rafHz < 110) throw new Error(`The page runs at ${checked.rafHz} Hz, not 120: set 動態流暢度 to 自適應 or 高 and keep the screen on.`);
 if (ios && checked.rafHz < 55) throw new Error(`The page runs at ${checked.rafHz} Hz: keep the iPhone unlocked with pi in front, and Low Power Mode off.`);
 const vsyncMs = 1000 / (checked.rafHz >= 90 ? 120 : 60);

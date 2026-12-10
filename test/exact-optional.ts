@@ -5,7 +5,6 @@ const FLAG = "exactOptionalPropertyTypes";
 const NOT_YET_EXACT = new Set([
 	"packages/pi-mobile-ui/src/elements/ChoiceRow.tsx",
 	"src/app/App.tsx",
-	"src/app/bots/BotPanel.tsx",
 	"src/app/bots/Links.tsx",
 	"src/app/chat/Chat.tsx",
 	"src/app/chat/Composer.tsx",

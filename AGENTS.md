@@ -4,7 +4,7 @@ Android app (Capacitor + React) running a pi-durable agent on the phone. See doc
 
 - `npm run check` must pass before a commit.
 - Before changing CSS, animations, or overlays, read `.pi/skills/css/SKILL.md`. No `!important`.
-- Before designing or changing a screen, read `DESIGN.md`: the design language taken from the left drawer.
+- Before designing or changing a screen, read `DESIGN.md`: the app's design language.
 - Every screen and part has one official name, and the component that renders it, in `docs/feature-map.md`: use that name with the user, in docs, and in commits; a new or renamed screen updates the map in the same change.
 - UI copy is Traditional Chinese (zh-TW); model prompts are English.
 - Code carries no comments, in any language: a comment marks a design flaw or a hidden bug. Make names, types, and
@@ -80,15 +80,13 @@ Finishing the task is half the job; the other half is leaving the design better 
 | Only `src/agent/bots.ts` and the runtime touch the bot index (`BotIndex`); others read live bots with `botsIn` or `runtime.bots()` | `test/code-rules.ts` |
 | Every prompt section is an `appSection` within its budget, even in a crowded app; the prompt fits `PROMPT_BUDGET` and matches its snapshot | `test/code-rules.ts`, `test/prompt.ts` |
 | Only `src/triggers/` touches the schedules (`TriggerDoc`; others use `triggersOf`, `editTriggers`), only `src/items/` and the trigger runner touch the items (`ItemDoc`) | `test/code-rules.ts` |
-| A JSX `style` sets only `--custom-properties`; a `transition` never names a layout property | `test/code-rules.ts`, Stylelint (`stylelint/transition-no-layout.js`) |
-| No `.menu` or `.group` box around a list: a list is a `RowList` on the background | Stylelint (`selector-class-pattern`), `test/code-rules.ts` |
-| No focus ring anywhere (`:focus-visible` is forbidden; `*` resets `outline`); no line along one side of a box (`border-left`/`right`/`inline`, a sideways inset shadow): selection is a background or ✓; font weights are 400 or 700 | Stylelint (`selector-pseudo-class-disallowed-list`, `stylelint/no-side-stripe.js`, `declaration-property-value-allowed-list`) |
+| JSX `style` sets only custom properties; keyframes and transitions only animate opacity and transforms; no infinite animations | `test/code-rules.ts`, Stylelint |
 | Android code is Kotlin: no `.java` file; scripts are `.js`, never `.mjs` or `.cjs` | `test/code-rules.ts` |
 | A bot's tools are its toolsets (`Bot.off`) and place projected onto tool names (`removedTools`), written only by `BotToolsets` | `test/contracts/where.ts`, `test/contracts/bots.ts`, `test/toolsets.ts`, `test/code-rules.ts` |
 | Which toolsets a bot on the phone or a computer gets, and which tools its prompt names, come from `where` in `toolsets.ts` (`isAt`, `removedTools`) | `test/contracts/computers.ts`, `test/contracts/where.ts` |
 | Every setting says whether it applies in place or restarts the runtime (`APPLY` in `runtime.ts`) | `tsc` |
 | Docs name only files that exist | `test/doc-paths.ts` |
-| `docs/feature-map.md` names only components that exist where it says, and lists every component `App.tsx`, `Workbench.tsx` and `BotPanel.tsx` render and every settings page | `test/feature-map.ts` |
+| `docs/feature-map.md` names only components that exist where it says, and lists every component `App.tsx`, `Workbench.tsx` and `BotInfo.tsx` render and every settings page | `test/feature-map.ts` |
 | Every test file runs: contracts are found by `test/contracts/run.ts`, other test files are in the check script | `test/contracts/run.ts`, `test/registered.ts` |
 | Device and perf scripts call only members `AgentRuntime` has | `test/device-api.ts` |
 | No third-party app id in `src/` (exceptions listed with a reason) | `test/code-rules.ts` |

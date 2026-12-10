@@ -53,8 +53,15 @@ const record = (scenario, seen, ok) => {
 const sender = await page.eval(`return (await window.piRuntime.bots()).find((bot) => bot.name === ${JSON.stringify(SENDER)})?.id ?? null;`);
 if (sender === null) throw new Error(`Run test/perf/fixture.ts setup first: the ${SENDER} bot streams from the fake model, so no real model is called`);
 if ((await evaluate("window.piController?.id")) !== sender) {
-	await evaluate(`[...document.querySelectorAll(".drawer-open")].find((item) => item.textContent.includes(${JSON.stringify(SENDER)})).click() ?? true`);
-	await until(`window.piController?.id === ${sender} && Boolean(document.querySelector(".composer textarea"))`);
+	await page.eval(`
+		document.querySelector("[data-tab=bots]").click();
+		if (!await until(() => document.querySelector(".bot-rows"), 5000)) throw new Error("Bot list did not open");
+		[...document.querySelectorAll(".bot-row-open")].find((item) => item.querySelector(".bot-name")?.textContent === ${JSON.stringify(SENDER)}).click();
+		if (!await until(() => window.piController?.id === ${sender} && document.querySelector(".bot-info-chat"), 5000)) throw new Error("Bot 資訊 did not open");
+		document.querySelector(".bot-info-chat").click();
+		if (!await until(() => !document.querySelector(".bot-info-chat"), 5000)) throw new Error("對話 did not open");
+		return true;
+	`);
 }
 await evaluate("document.activeElement?.blur() ?? true");
 if (await busy()) await stop();

@@ -6,31 +6,33 @@ import { BotAvatar } from "../agent/BotAvatar.tsx";
 import { BotSheet, type BotEdit } from "./bots/BotSheet.tsx";
 import { ItemSheet } from "../items/ItemSheet.tsx";
 import { Chat, isBusy } from "./chat/Chat.tsx";
-import { BotPanel } from "./bots/BotPanel.tsx";
+import { BotInfo } from "./bots/BotInfo.tsx";
 import { Dialog, type DialogRequest, Sheet } from "pi-mobile-ui/shell";
-import { Drawer } from "./Drawer.tsx";
-import { FolderIcon, MoreIcon, PiMark, RowList, TerminalIcon } from "pi-mobile-ui/elements";
-import { ACCOUNTS, linked } from "../clouds/accounts.tsx";
+import { BotsPage } from "./BotsPage.tsx";
+import { TabBar } from "./TabBar.tsx";
+import { InboxPage } from "./InboxPage.tsx";
+import { rootOf, tabOf } from "./route.ts";
+import { FolderIcon, PiMark, RowList } from "pi-mobile-ui/elements";
+import { isBack } from "pi-mobile-ui/platform";
 import { BrowserButton } from "../browser/BrowserButton.tsx";
 import { askForBrowser, type BrowserScreen, BrowserSheet } from "../browser/BrowserSheet.tsx";
 import { type BrowserState, browserState, NO_BROWSER } from "../browser/tool.ts";
 import { type PageHost, PageHostContext } from "../interaction/PageFrame.tsx";
-import { ModelSheet, shortModelName, thinkingLabel } from "./bots/ModelSheet.tsx";
+import { shortModelName, thinkingLabel } from "./bots/ModelSheet.tsx";
 import { Skeleton, TranscriptSkeleton } from "./Skeleton.tsx";
 import { usePrefs } from "./prefs.ts";
 import { type Source, useSubscribed } from "pi-mobile-ui/store";
-import { choose, closeItem, closeSettings, dismissNotices, draftSettings, leave, leftPanel, memoryPage, notify, open, rightPanel, saveAndRestart, session, sharedKind, show, stopSharing, watchSession } from "./session.ts";
+import { back, choose, closeItem, closeSettings, dismissNotices, draftSettings, go, leave, memoryPage, notify, open, saveAndRestart, session, sharedKind, stopSharing, watchSession } from "./session.ts";
 import { SettingsView } from "./settings/Settings.tsx";
 import { MemoryView } from "../memory/MemoryView.tsx";
 import { OpenFileContext } from "pi-mobile-ui/message";
 import { JobsContext } from "../jobs/JobsContext.ts";
 import { PageStack } from "./PageStack.tsx";
 import { WorkspaceView } from "./files/WorkspaceView.tsx";
-import { SidePanel } from "./SidePanel.tsx";
 import type { BotListProps } from "./bots/BotList.tsx";
 import { benchOf, benchStep, emptyBench, FOLDER, fileKey, pathOf } from "../workbench/bench.ts";
 import { boardOf } from "../workbench/board.ts";
-import { layout as screenLayout, shownOverlay, useLayout } from "../workbench/layout.ts";
+import { layout as screenLayout, useLayout } from "../workbench/layout.ts";
 import { BesideContext } from "../beside.ts";
 import { Rail } from "../workbench/Rail.tsx";
 import { Workbench } from "../workbench/Workbench.tsx";
@@ -38,33 +40,33 @@ import { agentOf, liveOf } from "./docs.ts";
 import { native } from "../native.ts";
 import { NO_TRIGGERS, type TriggerState } from "../triggers/runs.ts";
 import { System } from "../plugins/system.ts";
-import { contextPercent, contextTokens } from "./bots/usage.ts";
-import { SideSwipe } from "./SidePanel.tsx";
+import { contextTokens } from "./bots/usage.ts";
 import { clearDraft } from "./chat/drafts.ts";
 import { messageOf, orLogged } from "pi-mobile-base/promise";
 import { windowFor } from "../agent/models.ts";
 import { ModelLine } from "./bots/Links.tsx";
-import { modelReach } from "../net/reach.ts";
 
 const watchScreen = (changed: () => void) => {
 	const stops = [watchSession(changed), screenLayout.subscribe(changed)];
 	return () => stops.forEach((stop) => stop());
 };
-const rootPage: Source<boolean> = { subscribe: watchScreen, read: () => session().overlay === (screenLayout.read() === "phone" ? "workspace" : "settings") };
+const rootPage: Source<boolean> = {
+	subscribe: watchScreen,
+	read: () => rootOf(session().route, screenLayout.read() === "phone") !== undefined,
+};
 const browserScreen: Source<BrowserScreen> = {
 	subscribe: watchScreen,
 	read: () => {
-		const { controller, asking, overlay } = session();
-		return { bot: controller ? String(controller.id) : undefined, asking, hidden: shownOverlay(overlay, screenLayout.read()) !== undefined };
+		const { controller, asking, route } = session();
+		return { bot: controller ? String(controller.id) : undefined, asking, hidden: tabOf(route) !== "chat" || rootPage.read() };
 	},
 };
 
 export function App() {
-	const { settings, runtime, openError, controller, view, asking, opening, chatKey, pending, overlay, sharing, openItem, notices } = useSyncExternalStore(watchSession, session);
+	const { settings, runtime, openError, controller, view, asking, opening, chatKey, pending, route, sharing, openItem, notices } = useSyncExternalStore(watchSession, session);
 	const [dialog, setDialog] = useState<{ request: DialogRequest; resolve: (sure: boolean) => void }>();
 	const [prefs, updatePrefs] = usePrefs();
 	const [botEdit, setBotEdit] = useState<BotEdit>();
-	const [memoryBot, setMemoryBot] = useState<Bot>();
 	const [picked, setPicked] = useState<{ path: string; text: string }>();
 	const clearPicked = useCallback(() => setPicked(undefined), []);
 	const currentBot = controller ? String(controller.id) : undefined;
@@ -74,15 +76,11 @@ export function App() {
 	const present = useCallback(
 		(key: string) => {
 			if (currentBot) benchDispatch({ type: "show", bot: currentBot, key });
-			if (layout === "phone") show("workspace");
+			if (layout === "phone") go("workspace");
 		},
 		[currentBot, layout],
 	);
 	const openFile = useCallback((path: string) => present(fileKey(path)), [present]);
-	const openInfo = useCallback(() => show("panel"), []);
-	const close = useCallback(() => show(undefined), []);
-	const backToPanel = useCallback(() => show("panel"), []);
-	const backToDrawer = useCallback(() => show(layout === "phone" ? "drawer" : undefined), [layout]);
 
 	const fail = (error: unknown) => notify(messageOf(error));
 	const ask = useCallback((request: DialogRequest) => new Promise<boolean>((resolve) => setDialog({ request, resolve })), []);
@@ -137,16 +135,11 @@ export function App() {
 				const content = await orLogged(loadWorkspace().then((workspace) => workspace?.read(path)), "page_frame.read_failed", undefined);
 				return content?.kind === "text" ? content.text : undefined;
 			},
-			openSide: (next) => show(next === "left" ? "drawer" : "panel"),
 		}),
 		[loadWorkspace],
 	);
 
-	const card = useRef<HTMLDivElement>(null);
 	const header = useRef<HTMLElement>(null);
-
-	const side = overlay === "drawer" || overlay === "settings" ? "left" : overlay === "panel" || overlay === "botMemory" ? "right" : undefined;
-	const sideBlocked = (overlay !== undefined && side === undefined) || overlay === "settings" || overlay === "botMemory" || dialog !== undefined || botEdit !== undefined || sharing !== undefined;
 
 	const splash = <Skeleton />;
 	const dialogView = (
@@ -162,8 +155,8 @@ export function App() {
 
 	const leaveSettings = () => {
 		const closed = closeSettings();
-		if (closed.state === "closed") return backToDrawer();
-		void ask({ title: "變更沒有儲存", body: "沒有可用的模型供應商。離開會放棄這次的變更。", confirm: "放棄變更", danger: true }).then((sure) => (sure ? backToDrawer() : closed.keep()));
+		if (closed.state === "closed") return back();
+		void ask({ title: "變更沒有儲存", body: "沒有可用的模型供應商。離開會放棄這次的變更。", confirm: "放棄變更", danger: true }).then((sure) => (sure ? back() : closed.keep()));
 	};
 
 	if (!runtime) {
@@ -194,27 +187,22 @@ export function App() {
 		if (nextModel) await controller.setModel(nextModel.provider, nextModel.id).catch(fail);
 		if (nextThinking) await controller.setThinking(nextThinking).catch(fail);
 	};
-	const openMemory = (bot: Bot) => {
-		setMemoryBot(bot);
-		show("botMemory");
-	};
 	const wide = layout !== "phone";
-	const shown = shownOverlay(overlay, layout);
+	const tab = tabOf(route);
+	const navigation = <TabBar tab={tab} onTab={go} />;
 	const list: BotListProps = {
 		bots,
 		automations,
 		currentId: opening ?? controller?.id,
 		running: busyIds,
 		waiting,
-		onOpen: choose,
+		onOpen: (id) => choose(id, "info"),
 		onCreate: () => setBotEdit({ kind: "create" }),
-		onEdit: (bot) => setBotEdit({ kind: "edit", bot }),
 	};
 	const settingsView = <SettingsView mode="app" initial={settings} runtime={runtime} prefs={prefs} onPrefs={updatePrefs} onCancel={leaveSettings} onDraft={draftSettings} />;
-	const memoryView = memoryBot ? <MemoryView memories={runtime.memories} scope={{ kind: "bot", id: memoryBot.id }} bot={memoryBot} onClose={backToPanel} onError={notify} /> : null;
-	const botPanel = (open: boolean, onClose: () => void) => (
-		<BotPanel
-			open={open}
+	const botInfo = (
+		<BotInfo
+			open={route === "info" || route === "memory"}
 			bot={current}
 			runtime={runtime}
 			view={view}
@@ -222,18 +210,19 @@ export function App() {
 			compactAt={settings.compactAt}
 			model={{ provider: modelProvider, id: modelId, name: shortModelName(model?.name ?? modelId), thinking }}
 			busy={busy}
-			onClose={onClose}
+			onClose={back}
+			onChat={() => go("chat")}
 			actions={{
 				model: (change) => void changeModel(change),
 				edit: () => {
 					if (current) setBotEdit({ kind: "edit", bot: current });
 				},
 				ask: (text) => {
-					if (controller) controller.send([{ type: "text", text }]).catch(fail);
+					if (!controller) return;
+					go("chat");
+					controller.send([{ type: "text", text }]).catch(fail);
 				},
-				memory: () => {
-					if (current) openMemory(current);
-				},
+				memory: () => go("memory"),
 				compact: () => (controller ? controller.compact() : Promise.resolve(false)),
 				reset: async () => {
 					if (!controller) return;
@@ -260,255 +249,195 @@ export function App() {
 			}}
 		/>
 	);
-	const stackTop = wide
-		? overlay === "settings" ? { key: "settings", content: settingsView, onBack: leaveSettings } : undefined
-		: overlay === "workspace" ? { key: "workspace", content: <WorkspaceView load={loadWorkspace} initial={{ tab: "files", file: pathOf(bench.pick) }} onClose={close} />, onBack: close } : undefined;
+	const memoryView = current ? <MemoryView memories={runtime.memories} scope={{ kind: "bot", id: current.id }} bot={current} onClose={back} onError={notify} /> : null;
+	const root = rootOf(route, !wide);
+	const stackTop = root === "settings"
+		? { key: "settings", content: settingsView, onBack: leaveSettings }
+		: root === "workspace"
+			? { key: "workspace", content: <WorkspaceView load={loadWorkspace} initial={{ tab: "files", file: pathOf(bench.pick) }} onClose={back} />, onBack: back }
+			: root === "info"
+				? {
+						key: "info", onBack: back,
+						content: (
+							<PageStack side="right" opened={memoryPage} top={route === "memory" ? { key: "memory", content: memoryView, onBack: back } : undefined}>
+								{botInfo}
+							</PageStack>
+						),
+					}
+				: undefined;
 	const staged = board?.stage;
 	const shownFile = staged?.kind === "file" && (board?.pinned || bench.opened.includes(staged.path)) ? staged.path : undefined;
 	const inView = staged?.kind === "ask" ? staged.draft?.path : shownFile;
 
 	return (
-		<PageStack side={wide ? "left" : "right"} opened={rootPage} top={stackTop}>
-		<div className={`frame frame-${layout}${wide ? " frame-wide" : ""}`}>
-		{wide ? <Rail busy={busy} list={list} onSettings={() => show("settings")} /> : null}
-		<div
-			ref={card}
-			data-thinking={thinking || "off"}
-			className="app"
-		>
-			<header ref={header} className="bar chat-bar">
-				<div className="bar-pill bar-who">
-					{wide ? (
-						<span className="bar-avatar">{avatar}</span>
-					) : (
-						<button type="button" className="bar-avatar" onClick={() => show("drawer")} aria-label="Bot 列表">
-							{avatar}
-						</button>
-					)}
-					<button type="button" className="bar-what" onClick={() => (wide || modelReach(modelProvider).state().kind === "down" ? openInfo() : show("model"))} aria-label="模型與思考強度">
-						<span className="bar-title">
-							{current?.name ?? ""}
-						</span>
-						<ModelLine provider={modelProvider}>
-							{shortModelName(model?.name ?? modelId)}
-							{thinking && thinking !== "off" ? ` · 思考${thinkingLabel(thinking)}` : ""}
-						</ModelLine>
-						<svg className="bar-context" viewBox="0 0 22 22" aria-hidden="true">
-							<circle cx="11" cy="11" r="8.5" />
-							<circle className="used" cx="11" cy="11" r="8.5" pathLength={1} style={{ "--fill": contextPercent(used, contextWindow) / 100 }} />
-						</svg>
-					</button>
-				</div>
-				<div className="bar-pill bar-tools">
-					{currentBot && native.has("Browser") ? (
-						<BrowserButton bot={currentBot} onOpen={askForBrowser} />
-					) : null}
-					{hasFolder ? (
-						<button type="button" className="icon-button" aria-label="資料夾" onClick={() => present(FOLDER)}>
-							<FolderIcon />
-						</button>
-					) : null}
-					<button type="button" className="icon-button" aria-label="Bot 資訊" onClick={openInfo}>
-						<MoreIcon />
-					</button>
-				</div>
-			</header>
+		<PageStack side="right" opened={rootPage} top={stackTop}>
+			<div className={`frame frame-${layout}${wide ? " frame-wide" : ""}`} data-back={tab !== "inbox" || undefined} onKeyDown={(event) => { if (isBack(event)) back(); }}>
+				{wide ? <Rail busy={busy} list={{ ...list, onOpen: (id) => choose(id, "chat") }} navigation={navigation} /> : null}
+				{tab === "inbox" ? <InboxPage /> : null}
+				{tab === "bots" ? <BotsPage list={list} onSettings={() => go("settings")} /> : null}
+				<div className="chat-space" hidden={tab !== "chat"}>
+					<div data-thinking={thinking || "off"} className="app">
+						<header ref={header} className="bar chat-bar">
+							<div className="bar-pill bar-who">
+								<span className="bar-avatar">{avatar}</span>
+								<div className="bar-what">
+									<span className="bar-title">{current?.name ?? ""}</span>
+									<ModelLine provider={modelProvider}>
+										{shortModelName(model?.name ?? modelId)}
+										{thinking && thinking !== "off" ? ` · 思考${thinkingLabel(thinking)}` : ""}
+									</ModelLine>
+								</div>
+							</div>
+							<div className="bar-pill bar-tools" hidden={!hasFolder && !(currentBot && native.has("Browser"))}>
+								{currentBot && native.has("Browser") ? (
+									<BrowserButton bot={currentBot} onOpen={askForBrowser} />
+								) : null}
+								{hasFolder ? (
+									<button type="button" className="icon-button" aria-label="資料夾" onClick={() => present(FOLDER)}>
+										<FolderIcon />
+									</button>
+								) : null}
+							</div>
+						</header>
+						{controller ? (
+							<OpenFileContext.Provider value={hasFolder ? openFile : undefined}>
+								<BesideContext.Provider value={wide ? { inView, part: picked?.path === inView ? picked?.text : undefined, clearPart: clearPicked } : undefined}>
+									<PageHostContext.Provider value={pageHost}>
+										<JobsContext.Provider value={jobs}>
+											<Chat
+												key={`${String(controller.id)}-${chatKey}`}
+												controller={controller}
+												forms={runtime.forms}
+												prefs={prefs}
+												sandbox={onSandbox}
+												botName={current?.name ?? "pi"}
+												view={view}
+												shared={pending.shared}
+												focus={pending.focus}
+												notices={notices}
+												onDismissNotices={dismissNotices}
+												onError={notify}
+												contextShare={contextWindow > 0 ? used / contextWindow : 0}
+												provider={modelProvider}
+											/>
+										</JobsContext.Provider>
+									</PageHostContext.Provider>
+								</BesideContext.Provider>
+							</OpenFileContext.Provider>
+						) : (
+							<div className="chat">
+								<TranscriptSkeleton />
+							</div>
+						)}
+						<BrowserSheet screen={browserScreen} pullFrom={header} engine={settings.searchEngine} />
+					</div>
 
-			<SideSwipe
-				card={card}
-				open={wide ? undefined : side}
-				disabled={wide || sideBlocked}
-				onChange={(next) => show(next === "left" ? "drawer" : next === "right" ? "panel" : undefined)}
-				left={
-					wide ? null : (
-						<Drawer
-							place={leftPanel}
-							page={{ label: "設定", onBack: leaveSettings, content: settingsView }}
-							busy={busy}
-							list={list}
-							status={[
-								...ACCOUNTS.map((account) => ({ label: account.name, icon: account.mark, on: linked(account, settings) })),
-								{ label: "電腦", icon: <TerminalIcon size={17} />, on: runtime.workplaces.any },
-							]}
-							onSettings={() => show("settings")}
-							onClose={close}
-						/>
-					)
-				}
-				right={
-					wide || !current ? null : (
-						<SidePanel
-							side="right"
-							place={rightPanel}
-							page={{ label: "Bot 的記憶", onBack: backToPanel, content: memoryView }}
-							onClose={close}
-							label={`${current.name} 的資訊`}
-						>
-							{botPanel(overlay === "panel" || overlay === "botMemory", close)}
-						</SidePanel>
-					)
-				}
-			>
-				{controller ? (
-					<OpenFileContext.Provider value={hasFolder ? openFile : undefined}>
-					<BesideContext.Provider value={wide ? { inView, part: picked?.path === inView ? picked?.text : undefined, clearPart: clearPicked } : undefined}>
-					<PageHostContext.Provider value={pageHost}>
-					<JobsContext.Provider value={jobs}>
-					<Chat
-						key={`${String(controller.id)}-${chatKey}`}
-						controller={controller}
-						forms={runtime.forms}
-						prefs={prefs}
-						sandbox={onSandbox}
-						botName={current?.name ?? "pi"}
-						view={view}
-						shared={pending.shared}
-						focus={pending.focus}
-						notices={notices}
-						onDismissNotices={dismissNotices}
+					<BotSheet
+						edit={botEdit}
+						canDelete={bots.length > 1}
+						bots={bots}
+						onClose={() => setBotEdit(undefined)}
 						onError={notify}
-						contextShare={contextWindow > 0 ? used / contextWindow : 0}
-						provider={modelProvider}
+						onSave={async (change) => {
+							try {
+								if (botEdit?.kind === "edit") {
+									await runtime.updateBot(botEdit.bot.id, change);
+									setBotEdit(undefined);
+								} else {
+									const id = await runtime.createBot(change);
+									setBotEdit(undefined);
+									await open(id, { focus: true });
+								}
+							} catch (error) {
+								fail(error);
+							}
+						}}
+						onMemory={(bot) => {
+							setBotEdit(undefined);
+							choose(bot.id, "memory");
+						}}
+						onDelete={async (bot) => {
+							setBotEdit(undefined);
+							const sure = await ask({
+								title: `刪除 ${bot.name}`,
+								body: "它的記憶、自動化、附件和資料夾都會刪除，無法復原。對話紀錄不再顯示，但還留在手機的資料庫裡。",
+								confirm: "刪除",
+								danger: true,
+							});
+							if (!sure) return;
+							try {
+								await runtime.removeBot(bot.id);
+								await orLogged(clearDraft(String(bot.id)), "drafts.clear_failed", undefined);
+								leave(bot.id);
+							} catch (error) {
+								fail(error);
+							}
+						}}
 					/>
-					</JobsContext.Provider>
-					</PageHostContext.Provider>
-					</BesideContext.Provider>
-					</OpenFileContext.Provider>
-				) : (
-					<div className="chat">
-					<TranscriptSkeleton />
-				</div>
-				)}
-			</SideSwipe>
 
-			<ModelSheet
-				open={overlay === "model"}
-				models={runtime.models}
-				current={{ provider: modelProvider, id: modelId }}
-				thinking={thinking}
-				onClose={close}
-				onChange={async (change) => {
-					await changeModel(change);
-					if (change.model) close();
-				}}
-			/>
+					{runtime ? (
+						<ItemSheet
+							runs={runtime.triggers} bots={() => runtime.bots()}
+							id={openItem}
+							onDraft={(conversation, draft) => void open(conversation, { draft })}
+							onClose={closeItem}
+						/>
+					) : null}
 
-			<BotSheet
-				edit={botEdit}
-				canDelete={bots.length > 1}
-				bots={bots}
-				onClose={() => setBotEdit(undefined)}
-				onError={notify}
-				onSave={async (change) => {
-					try {
-						if (botEdit?.kind === "edit") {
-							await runtime.updateBot(botEdit.bot.id, change);
-							setBotEdit(undefined);
-						} else {
-							const id = await runtime.createBot(change);
-							setBotEdit(undefined);
-							await open(id, { focus: true });
-						}
-					} catch (error) {
-						fail(error);
-					}
-				}}
-				onMemory={(bot) => {
-					setBotEdit(undefined);
-					openMemory(bot);
-				}}
-				onDelete={async (bot) => {
-					setBotEdit(undefined);
-					const sure = await ask({
-						title: `刪除 ${bot.name}`,
-						body: "它的記憶、自動化、附件和資料夾都會刪除，無法復原。對話紀錄不再顯示，但還留在手機的資料庫裡。",
-						confirm: "刪除",
-						danger: true,
-					});
-					if (!sure) return;
-					try {
-						await runtime.removeBot(bot.id);
-						await orLogged(clearDraft(String(bot.id)), "drafts.clear_failed", undefined);
-						leave(bot.id);
-					} catch (error) {
-						fail(error);
-					}
-				}}
-			/>
+					<Sheet open={Boolean(sharing)} title="要交給哪個 Bot？" onClose={stopSharing}>
+						<RowList>
+							{bots.map((bot) => (
+								<button
+									type="button"
+									key={String(bot.id)}
+									onClick={() => {
+										const item = sharing;
+										stopSharing();
+										if (item) void open(bot.id, { draft: item.draft, files: item.files, shared: sharedKind(item.files) });
+									}}
+								>
+									<BotAvatar bot={bot} size={32} />
+									<span className="menu-text">
+										{bot.name}
+										{bot.job.trim() ? <span className="menu-hint">{bot.job.split("\n")[0]}</span> : null}
+									</span>
+								</button>
+							))}
+						</RowList>
+					</Sheet>
 
-			{runtime ? (
-				<ItemSheet
-					runs={runtime.triggers} bots={() => runtime.bots()}
-					id={openItem}
-					onDraft={(conversation, draft) => void open(conversation, { draft })}
-					onClose={closeItem}
-				/>
-			) : null}
-
-			<Sheet open={Boolean(sharing)} title="要交給哪個 Bot？" onClose={stopSharing}>
-				<RowList>
-					{bots.map((bot) => (
-						<button
-							type="button"
-							key={String(bot.id)}
-							onClick={() => {
-								const item = sharing;
-								stopSharing();
-								if (item) void open(bot.id, { draft: item.draft, files: item.files, shared: sharedKind(item.files) });
+					{dialogView}
+					{board && controller ? (
+						<Workbench
+							bot={current}
+							board={board}
+							runtime={runtime}
+							conversation={controller.id}
+							load={loadWorkspace}
+							picked={picked}
+							actions={{
+								show: present,
+								close: (key) => {
+									if (currentBot) benchDispatch({ type: "close", bot: currentBot, key });
+								},
+								ask: (text) => void controller.send([{ type: "text", text }]).catch(fail),
+								draft: (draft) => void open(controller.id, { draft }),
+								reply: (text) => void controller.send([{ type: "text", text }], "steer").catch(fail),
+								answerForm: (callId, answer) => runtime.forms.answer(callId, answer),
+								// why: the composer's stop also puts messages the stop withdrew back into the draft, which only Chat holds
+								stopTurn: () => document.querySelector<HTMLButtonElement>(".composer .send.stop")?.click(),
+								browser: askForBrowser,
+								openUrl: (url) => void System.openExternal({ url }).catch(fail),
+								pick: (path, text) => {
+									setPicked({ path, text });
+									document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+								},
 							}}
-						>
-							<BotAvatar bot={bot} size={32} />
-							<span className="menu-text">
-								{bot.name}
-								{bot.job.trim() ? <span className="menu-hint">{bot.job.split("\n")[0]}</span> : null}
-							</span>
-						</button>
-					))}
-				</RowList>
-			</Sheet>
-
-			<BrowserSheet screen={browserScreen} pullFrom={header} engine={settings.searchEngine} />
-
-			{dialogView}
-		</div>
-		{board && controller ? (
-			<Workbench
-				bot={current}
-				board={board}
-				runtime={runtime}
-				conversation={controller.id}
-				load={loadWorkspace}
-				picked={picked}
-				onInfo={openInfo}
-				onCloseInfo={close}
-				info={
-					shown === "panel" || shown === "botMemory" ? (
-						<PageStack side="right" opened={memoryPage} top={shown === "botMemory" && memoryView ? { key: "memory", content: memoryView, onBack: backToPanel } : undefined}>
-							{botPanel(true, close)}
-						</PageStack>
-					) : undefined
-				}
-				actions={{
-					show: present,
-					close: (key) => {
-						if (currentBot) benchDispatch({ type: "close", bot: currentBot, key });
-					},
-					ask: (text) => void controller.send([{ type: "text", text }]).catch(fail),
-					draft: (draft) => void open(controller.id, { draft }),
-					reply: (text) => void controller.send([{ type: "text", text }], "steer").catch(fail),
-					answerForm: (callId, answer) => runtime.forms.answer(callId, answer),
-					// why: the composer's stop also puts messages the stop withdrew back into the draft, which only Chat holds
-					stopTurn: () => document.querySelector<HTMLButtonElement>(".composer .send.stop")?.click(),
-					browser: askForBrowser,
-					openUrl: (url) => void System.openExternal({ url }).catch(fail),
-					pick: (path, text) => {
-						setPicked({ path, text });
-						document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
-					},
-				}}
-			/>
-		) : null}
-		</div>
+						/>
+					) : null}
+				</div>
+				{wide ? null : navigation}
+			</div>
 		</PageStack>
 	);
 }

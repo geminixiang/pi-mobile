@@ -19,5 +19,17 @@ const until = async (predicate, ms = 60000) => {
 	}
 	return false;
 };
+const openBot = async (name) => {
+	const tab = document.querySelector("[data-tab=bots]");
+	if (!tab) throw new Error("Bot tab is missing");
+	tab.click();
+	if (!await until(() => document.querySelector(".bot-rows"), 5000)) throw new Error("Bot list did not open");
+	const row = [...document.querySelectorAll(".bot-row-open")].find((item) => item.querySelector(".bot-name")?.textContent === name);
+	if (!row) throw new Error("No Bot named " + name);
+	row.click();
+	if (!await until(() => document.querySelector(".bot-info-chat"), 5000)) throw new Error("Bot 資訊 did not open");
+	document.querySelector(".bot-info-chat").click();
+	if (!await until(() => document.querySelector(".composer textarea")?.getClientRects().length && !document.querySelector(".bot-info-chat"), 5000)) throw new Error("對話 did not open");
+};
 const busy = () => Boolean(button("停止") || button("插話"));
 const messages = () => [...document.querySelectorAll(".prompt, .answer, .step, .divider")].map((e) => `${e.className}: ${e.textContent.replace(/\s+/g, " ").slice(0, 90)}`);

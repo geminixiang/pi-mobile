@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseSync } from "rolldown/utils";
 
 const MAP = "docs/feature-map.md";
-const SCREEN_HOSTS = ["src/app/App.tsx", "src/workbench/Workbench.tsx", "src/app/bots/BotPanel.tsx"];
+const SCREEN_HOSTS = ["src/app/App.tsx", "src/workbench/Workbench.tsx", "src/app/bots/BotInfo.tsx"];
 const NAMED = /`([A-Z]\w*)` \(`((?:src|packages)\/[^`]+)`\)/g;
 const ICON = /(Icon|Mark)$/;
 
