@@ -1,3 +1,4 @@
+import type { ConversationId } from "@earendil-works/pi-durable";
 import { useState } from "react";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { Sheet } from "pi-mobile-ui/shell";
@@ -10,6 +11,13 @@ import { type Briefs, gapOf, type InboxCard, type Status } from "./inbox.ts";
 const STAMP = new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
 const DAY_STAMP = new Intl.DateTimeFormat("zh-TW", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
 const cardId = (card: InboxCard) => `${card.bot}:${card.proposal.key}`;
+const TILE = {
+	item: { icon: "clipboard-check", tone: "mint" },
+	calendar: { icon: "calendar", tone: "mint" },
+	send: { icon: "plane", tone: "lilac" },
+	job: { icon: "briefcase", tone: "lemon" },
+	receipt: { icon: "receipt", tone: "lemon" },
+} as const;
 
 type Loaded = { state: "loading" } | { state: "ready"; cards: readonly InboxCard[] } | { state: "error"; message: string };
 
@@ -18,7 +26,7 @@ function Statuses({ statuses }: { statuses: readonly Status[] }) {
 	return <span className="brief-states">{statuses.map(({ label, text }, index) => <span className="brief-state" key={index}>{label} · {text}</span>)}</span>;
 }
 
-function BriefDetails({ card, bot, onClose }: { card: InboxCard | undefined; bot: string | undefined; onClose: () => void }) {
+function BriefDetails({ card, bot, onClose, onChat }: { card: InboxCard | undefined; bot: string | undefined; onClose: () => void; onChat: (id: ConversationId) => void }) {
 	const proposal = card?.proposal;
 	const draft = proposal?.action?.draft;
 	const evidence = card?.evidence;
@@ -48,13 +56,14 @@ function BriefDetails({ card, bot, onClose }: { card: InboxCard | undefined; bot
 							<p className="brief-draft">{draft.text}</p>
 						</section>
 					) : null}
+					<button className="btn" type="button" onClick={() => { onClose(); onChat(card.bot); }}>進對話</button>
 				</div>
 			) : null}
 		</Sheet>
 	);
 }
 
-export function InboxPage({ briefs, bots }: { briefs: Briefs; bots: readonly Bot[] }) {
+export function InboxPage({ briefs, bots, onChat }: { briefs: Briefs; bots: readonly Bot[]; onChat: (id: ConversationId) => void }) {
 	const state = useSubscribed<Loaded>({ state: "loading" }, (listener) => briefs.subscribe(bots.map((bot) => bot.id), (cards) => listener({ state: "ready", cards }), (message) => listener({ state: "error", message })), [briefs, bots]);
 	const [selected, select] = useState<string>();
 	const cards = state.state === "ready" ? state.cards : [];
@@ -65,7 +74,7 @@ export function InboxPage({ briefs, bots }: { briefs: Briefs; bots: readonly Bot
 			{state.state === "loading" ? <p className="inbox-note">讀取回條中…</p> : null}
 			{state.state === "error" ? <p className="inbox-note" role="alert">無法讀取回條：{state.message}</p> : null}
 			{state.state === "ready" ? <InboxCards cards={state.cards} select={select} /> : null}
-			<BriefDetails card={card} bot={bots.find((bot) => bot.id === card?.bot)?.name} onClose={() => select(undefined)} />
+			<BriefDetails card={card} bot={bots.find((bot) => bot.id === card?.bot)?.name} onClose={() => select(undefined)} onChat={onChat} />
 		</section>
 	);
 }
@@ -106,8 +115,8 @@ function InboxCards({ cards, select }: { cards: readonly InboxCard[]; select: (i
 				{receipts.length ? (
 					<section className="inbox-tiles" aria-label="回條">
 						{receipts.map((item) => {
-							const icon = item.evidence?.kind === "calendar" ? "calendar" : item.proposal.action?.kind === "send" ? "plane" : "briefcase";
-							const tone = item.evidence ? "mint" : icon === "plane" ? "lilac" : "lemon";
+							const topic = item.proposal.topic ?? item.evidence?.kind ?? (item.proposal.action?.kind === "send" ? "send" : "receipt");
+							const { icon, tone } = TILE[topic];
 							return (
 								<button className="inbox-tile" data-tone={tone} key={cardId(item)} type="button" onClick={() => select(cardId(item))}>
 									<img src={`${icons}#tile-${icon}`} width={62} height={62} alt="" />

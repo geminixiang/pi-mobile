@@ -41,7 +41,9 @@ export const checks: Check[] = [
 				const answered = forms.ask("call-1/1", form, undefined);
 				assert.equal(forms.state.pending.size, 1);
 				assert.deepEqual(told, ["Mail"]);
-				forms.answer("call-1/1", { action: "decline" });
+				const shown = forms.state.pending.get("call-1/1");
+				assert(shown);
+				forms.answer("call-1/1", { action: "decline" }, shown);
 				assert.deepEqual(await answered, { action: "decline" });
 				await settle();
 			} finally {
@@ -64,7 +66,9 @@ export const checks: Check[] = [
 				forms.skip(id);
 				assert.deepEqual(await mine, { action: "cancel" });
 				assert.deepEqual([...forms.state.pending.keys()], ["call-2/1"]);
-				forms.answer("call-2/1", { action: "decline" });
+				const shown = forms.state.pending.get("call-2/1");
+				assert(shown);
+				forms.answer("call-2/1", { action: "decline" }, shown);
 				await other;
 				await settle();
 			} finally {

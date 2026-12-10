@@ -166,7 +166,7 @@ export function Chat({
 			forms: formsState,
 			results,
 			pages,
-			answerForm: (callId, answer) => forms.answer(callId, answer),
+			answerForm: forms.answer.bind(forms),
 			reply: (reply) => {
 				stickToBottom.current = true;
 				setSizeWhenLeft(undefined);

@@ -16,6 +16,7 @@ const Source = Type.Object({
 const Card = Type.Object({
 	key: short(64),
 	kind: oneOf(["receipt", "decision"]),
+	topic: Type.Optional(oneOf(["item", "calendar", "send", "job"])),
 	title: short(14),
 	line: short(26),
 	body: short(300),

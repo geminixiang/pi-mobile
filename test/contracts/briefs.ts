@@ -56,8 +56,9 @@ async function compact(fixture: Awaited<ReturnType<typeof toolRuntime>>, id: Con
 
 export const checks: Check[] = [
 	["brief with no fact, source gap or action has zero status chips", () => withBrief(async (fixture, id, briefs) => {
-		await publish(fixture, id, { ...receipt, sources: [{ name: "使用者提供的資料", kind: "source" }] });
+		await publish(fixture, id, { ...receipt, topic: "job", sources: [{ name: "使用者提供的資料", kind: "source" }] });
 		const [card] = await briefs.read([id]);
+		assert.equal(card?.proposal.topic, "job");
 		assert.deepEqual(card?.statuses, []);
 	})],
 	["brief built-in is opt-in per Bot, cannot be installed by the model and preserves previously published cards when turned off", () => withBrief(async (fixture, id, briefs) => {

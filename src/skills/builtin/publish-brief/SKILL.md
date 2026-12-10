@@ -11,6 +11,8 @@ Call `await tools.publish_brief({cards: [...]})` from a script. Supply 1–10 ca
 
 Optional fields:
 
+- `topic: "item" | "calendar" | "send" | "job"`. Use the subject of the card for its icon. A topic does not verify an event or action. Use `job` for a job opening, not for generic receipts.
+
 - `fact: {kind: "item" | "calendar", id: string}`. Only cite a real item ID belonging to you, or the event ID returned by your own successful calendar insertion. Calendar evidence does not confirm a reply. Omit references you cannot verify.
 - `action: {kind: "send" | "submit" | "approve", draft?: {recipient?: string, channel?: string, text: string}}`. Use it to identify an external action that still matters. The app marks its result unconfirmed without a record. Include the exact proposed text if useful; omit contact details you have not verified. Include missing fields, placeholders and changes from the proposed payload under `unknowns`. A changed payload must be reviewed again. A draft is never authorization.
 - `sources`: up to 8 objects `{name, kind: "source" | "suggestion", coverage?: "partial" | "unchecked", scope?: string, note?: string}`. Use `scope` for constraints that belong only to that company, role, or item. Do not apply them to other proposals or carry them into unrelated draft text. List a suggestion as `suggestion`, never as an instruction the user gave. Keep gaps by source, not one claim that nothing happened.

@@ -273,7 +273,7 @@ export function App() {
 		<PageStack side="right" opened={rootPage} top={stackTop}>
 			<div className={`frame frame-${layout}${wide ? " frame-wide" : ""}`} data-back={tab !== "inbox" || undefined} onKeyDown={(event) => { if (isBack(event)) back(); }}>
 				{wide ? <Rail busy={busy} list={{ ...list, onOpen: (id) => choose(id, "chat") }} navigation={navigation} /> : null}
-				{tab === "inbox" ? <InboxPage briefs={runtime.briefs} bots={bots} /> : null}
+				{tab === "inbox" ? <InboxPage briefs={runtime.briefs} bots={bots} onChat={(id) => choose(id, "chat")} /> : null}
 				{tab === "bots" ? <BotsPage list={list} onSettings={() => go("settings")} /> : null}
 				<div className="chat-space" hidden={tab !== "chat"}>
 					<div data-thinking={thinking || "off"} className="app">
@@ -423,7 +423,7 @@ export function App() {
 								ask: (text) => void controller.send([{ type: "text", text }]).catch(fail),
 								draft: (draft) => void open(controller.id, { draft }),
 								reply: (text) => void controller.send([{ type: "text", text }], "steer").catch(fail),
-								answerForm: (callId, answer) => runtime.forms.answer(callId, answer),
+								answerForm: runtime.forms.answer.bind(runtime.forms),
 								// why: the composer's stop also puts messages the stop withdrew back into the draft, which only Chat holds
 								stopTurn: () => document.querySelector<HTMLButtonElement>(".composer .send.stop")?.click(),
 								browser: askForBrowser,
