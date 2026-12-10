@@ -17,7 +17,12 @@
 	background-color: var(--bg);
 }
 .root > .app { height: 100%; }
-.app::before, .frame-wide::before {
+.frame .app { background-color: var(--candy-indigo); }
+.frame .app::before {
+	content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+	background: radial-gradient(ellipse at top, var(--candy-indigo-glow), var(--candy-indigo) 68%);
+}
+.frame-wide::before {
 	content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
 	background-image:
 		linear-gradient(to bottom, var(--vignette), var(--bg) 90%),
@@ -41,15 +46,12 @@
 .app:not(.skeleton) > .chat-bar::before {
 	--pill-middle: calc(env(safe-area-inset-top) + var(--bar-h) / 2);
 	bottom: auto; height: var(--pill-middle);
-	background: linear-gradient(to bottom, var(--bg) calc(env(safe-area-inset-top) * 0.6), color-mix(in srgb, var(--bg) 88%, transparent) env(safe-area-inset-top), color-mix(in srgb, var(--bg) 45%, transparent) calc(env(safe-area-inset-top) + 12px), transparent);
+	background: linear-gradient(to bottom, var(--candy-indigo) calc(env(safe-area-inset-top) * 0.6), color-mix(in srgb, var(--candy-indigo) 88%, transparent) env(safe-area-inset-top), transparent);
 }
 .bar-pill {
-	position: relative; display: flex; align-items: center; height: 44px; border-radius: var(--radius-full); background: var(--pill-bg); box-shadow: var(--pill-shadow);
+	position: relative; display: flex; align-items: center; height: 44px; border-radius: var(--candy-radius-button);
+	color: var(--candy-on-dark); background: var(--candy-indigo-dock); box-shadow: inset 0 -3px var(--candy-indigo);
 	transition: transform 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.bar-pill::before {
-	content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-	background: var(--pill-rim); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .bar-pill:has(button[data-pressed]) { transform: scale(1.05); transition-duration: 0ms; }
 .bar-pill button { position: relative; }
@@ -64,15 +66,16 @@
 .bar-pill button[data-pressed]::after { opacity: 1; transition-duration: 0ms; }
 .bar-who { flex: 1; min-width: 0; }
 .bar-tools { padding: 0 2px; }
-.bar-tools .icon-button { width: 42px; color: var(--muted); }
+.bar-tools .icon-button { width: 42px; color: var(--candy-on-dark); }
 .bar-avatar { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; }
 .bar-what {
 	flex: 1; min-width: 0; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr);
 	align-content: center; align-items: center; gap: 1px; padding-right: 12px; text-align: left;
 }
-.bar-what .bar-title { display: inline-flex; align-items: center; font-size: var(--fs-body); line-height: 1.25; }
-.bar-what .bar-model { font-size: 10.5px; }
-.bar-busy { --busy-dot: 9px; position: absolute; right: 7px; bottom: 7px; box-shadow: 0 0 0 2px var(--panel); }
+.bar-what .bar-title { font: 400 var(--candy-fs-action) / 1.2 var(--candy-display); }
+.bar-what .bar-model { font-size: 10.5px; color: var(--candy-on-dark); }
+.bar-what .bar-model.lost { color: var(--candy-on-error); }
+.bar-busy { --busy-dot: 9px; position: absolute; right: 7px; bottom: 7px; box-shadow: 0 0 0 2px var(--candy-indigo-dock); }
 .chat > .skeleton-transcript { padding-top: var(--top); }
 .app[data-thinking="minimal"] { --editor-border: var(--think-minimal); }
 .app[data-thinking="low"] { --editor-border: var(--think-low); }
@@ -97,9 +100,8 @@
 .chat-space { display: contents; }
 .frame-phone {
 	flex: 1; min-height: 0; display: flex; flex-direction: column;
-	background: var(--bg); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+	background: var(--candy-indigo); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
-.frame-phone:has(> .tab-page) { background: var(--candy-indigo); }
 .tab-page {
 	position: relative; z-index: 0; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column;
 	padding-inline: 16px; color: var(--candy-on-dark); font-family: var(--candy-body);
@@ -140,8 +142,7 @@
 .frame-columns { grid-template-columns: var(--rail-w) minmax(0, 1fr) min(524px, 50%); grid-template-rows: 100%; }
 .frame-stacked { --read: 620px; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 44%; }
 .frame-stacked > .rail { grid-row: 1 / 3; }
-.frame-wide .app { min-width: 0; background-color: transparent; }
-.frame-wide .app::before { display: none; }
+.frame-wide .app { min-width: 0; }
 .frame-wide .chat-bar { justify-content: space-between; }
 .frame-wide .bar-who { flex: 0 1 auto; }
 .frame-wide .transcript { padding-inline: max(var(--space), (100% - var(--read)) / 2 + var(--space)); }

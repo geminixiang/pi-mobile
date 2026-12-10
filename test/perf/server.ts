@@ -1,6 +1,7 @@
 import { createServer, type ServerResponse } from "node:http";
-import { text as bodyText } from "node:stream/consumers";
+import { buffer } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
+import { gunzipSync } from "node:zlib";
 
 const PERF_MODEL = "perf-fixture";
 const PORT = Number(process.env.PERF_PORT ?? "8399");
@@ -89,7 +90,8 @@ createServer(async (request, response) => {
 		return;
 	}
 	if (request.method === "POST" && request.url?.endsWith("/chat/completions")) {
-		const text = lastUserText(JSON.parse(await bodyText(request)));
+		const payload = await buffer(request);
+		const text = lastUserText(JSON.parse((request.headers["content-encoding"] === "gzip" ? gunzipSync(payload) : payload).toString()));
 		const build = /^build (\d+)/.exec(text);
 		const streamed = /^stream (\d+)/.exec(text);
 		const seed = Number((build ?? streamed)?.[1] ?? "0");

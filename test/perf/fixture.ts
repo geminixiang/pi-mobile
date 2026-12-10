@@ -30,6 +30,7 @@ if (command === "setup") {
 		const providers = [...JSON.parse(settings.providers).filter((p) => p.id !== "perf"), ${JSON.stringify(PROVIDER)}];
 		settings.providers = JSON.stringify(providers);
 		localStorage["pi-mobile.settings"] = JSON.stringify(settings);
+		localStorage.removeItem("pi-mobile.models:${BASE_URL}");
 		await window.Capacitor.Plugins.SecureStorage.internalSetItem({ prefixedKey: "${KEY}", data: JSON.stringify("perf"), sync: false, access: 0 });
 		const bots = await window.piRuntime.bots();
 		const id = bots.find((b) => b.name === "${BOT}")?.id ?? (await window.piRuntime.createBot({ name: "${BOT}", job: "", avatar: "🧪" }));
@@ -42,16 +43,16 @@ if (command === "setup") {
 			const c = window.piController;
 			const own = (await window.piRuntime.bots()).find((b) => b.name === "${BOT}");
 			if (!own || String(c.id) !== String(own.id)) throw new Error("pi opened another bot after the reload, so nothing was changed in it: a notification or a link pi was opened from wins over the last bot. Restart pi from its icon (or adb shell am force-stop, then am start), then run setup again.");
+			if (!window.piRuntime.models.some((model) => model.provider === "perf" && model.id === "perf-fixture")) throw new Error("The fixture model is not available; check its server and reload pi.");
 			await c.setModel("perf", "perf-fixture");
 			await c.setThinking("off");
 			const have = document.querySelectorAll(".answer").length;
 			for (let n = have + 1; n <= ${ANSWERS}; n++) {
 				await c.send([{ type: "text", text: "build " + n }]);
 				await sleep(600);
-				await until(() => !busy(), 30000);
-				await sleep(200);
+				if (!await until(() => document.querySelectorAll(".answer:not(.streaming)").length >= n && !busy(), 30000)) throw new Error("Fixture answer " + n + " did not finish: " + messages().slice(-4).join("; "));
 			}
-			return { bot: c.id, answers: document.querySelectorAll(".answer").length };
+			return { bot: c.id, answers: document.querySelectorAll(".answer:not(.streaming)").length };
 		`),
 	);
 } else {

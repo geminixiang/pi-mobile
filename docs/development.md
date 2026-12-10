@@ -91,7 +91,7 @@ Evidence: none, the label's typo; nothing else moves
 
 ### 效能量測（120 Hz）
 
-只在 S24 上量；模擬器的 vsync、GPU、CPU 都不是手機的，數字只能拿來驗證腳本。
+效能以 S24 的數字為準。`--emulator` 只能用在 `emulator-` 序號，以當下量到的更新率跑同一套腳本；數字只比較同一台模擬器的前後，不代表真機。測試 Bot 必須先收到固定回答，串流也必須實際開始並完成，否則停止量測。
 
 ```sh
 node test/perf/server.ts &                                  # 固定輸出的模型（localhost:8399）

@@ -14,7 +14,7 @@
 .inbox-hero {
 	display: grid; gap: 12px; padding: 18px 16px 22px; border: 1px solid #fffdf6; border-radius: var(--candy-radius-hero);
 	color: var(--candy-ink); background: linear-gradient(148deg, #fff8ed, var(--candy-cream) 62%, #f8dfc8);
-	box-shadow: inset 0 -6px #e4bb9d, var(--candy-shadow-ambient);
+	box-shadow: inset 0 -6px var(--candy-cream-edge), var(--candy-shadow-ambient);
 }
 .inbox-hero h2 { margin: 0; font: 400 clamp(24px, 7.4vw, var(--candy-fs-card)) / 1.15 var(--candy-display); overflow-wrap: anywhere; }
 .inbox-hero p { margin: 0; }

@@ -15,6 +15,8 @@ const option = (name: string, fallback: string) => {
 };
 const ios = args.includes("--ios");
 const serial = option("serial", process.env.ANDROID_SERIAL ?? "");
+const emulator = args.includes("--emulator");
+if (emulator && (ios || !serial.startsWith("emulator-"))) throw new Error("--emulator is only for a local Android emulator serial");
 const port = option("port", process.env.CDP_PORT ?? "9333");
 const label = option("label", "run");
 const fixture = option("bot", "測試效能");
@@ -239,9 +241,17 @@ async function flings(page: Page, direction: "older" | "newer", count: number, g
 }
 
 async function streamAndWait(page: Page, during?: () => Promise<void>) {
-	await page.eval(`await window.piController.send([{ type: "text", text: "stream 500" }]); await until(busy, 5000); return true;`);
+	const before = await page.eval<number>(`
+		const count = document.querySelectorAll(".answer:not(.streaming)").length;
+		await window.piController.send([{ type: "text", text: "stream 500" }]);
+		if (!await until(() => document.querySelector(".streaming"), 10000)) throw new Error("The fixture did not start streaming");
+		return count;
+	`);
 	if (during) await during();
-	await page.eval(`await until(() => !busy(), 90000); await sleep(500); return true;`);
+	await page.eval(`
+		if (!await until(() => !busy() && document.querySelectorAll(".answer:not(.streaming)").length > ${before}, 90000)) throw new Error("The streamed answer did not finish");
+		await sleep(500); return true;
+	`);
 }
 
 async function act(page: Page, scene: Scene) {
@@ -350,15 +360,16 @@ const checked = await page.eval<{ bot: string; rafHz: number }>(`
 	return { bot: bot?.name ?? "", rafHz: Math.round(1000 / intervals[120]) };
 `);
 if (!/^(test|tmp|測試)/i.test(fixture) || checked.bot !== fixture) throw new Error(`Open the fixture Bot "${fixture}" in 對話; open is "${checked.bot}". See docs/development.md`);
-if (!ios && checked.rafHz < 110) throw new Error(`The page runs at ${checked.rafHz} Hz, not 120: set 動態流暢度 to 自適應 or 高 and keep the screen on.`);
+if (!ios && !emulator && checked.rafHz < 110) throw new Error(`The page runs at ${checked.rafHz} Hz, not 120: set 動態流暢度 to 自適應 or 高 and keep the screen on.`);
 if (ios && checked.rafHz < 55) throw new Error(`The page runs at ${checked.rafHz} Hz: keep the iPhone unlocked with pi in front, and Low Power Mode off.`);
-const vsyncMs = 1000 / (checked.rafHz >= 90 ? 120 : 60);
+if (emulator && checked.rafHz < 55) throw new Error(`The emulator runs at ${checked.rafHz} Hz: keep pi in the foreground before recording.`);
+const vsyncMs = 1000 / (emulator ? checked.rafHz : checked.rafHz >= 90 ? 120 : 60);
 
 const charging = device.charging;
 if (charging) console.error("The phone is charging: it runs warmer and may throttle. Unplug it for numbers you will compare.");
 mkdirSync("test/perf/out", { recursive: true });
 const file = `test/perf/out/${label}.json`;
-const report = { label, at: new Date().toISOString(), device: await device.model(), charging, bot: checked.bot, rafHz: checked.rafHz, runs, scenes: {} as Record<string, { median: Record<string, number>; runs: Sample[] }> };
+const report = { label, at: new Date().toISOString(), device: await device.model(), emulator, charging, bot: checked.bot, rafHz: checked.rafHz, runs, scenes: {} as Record<string, { median: Record<string, number>; runs: Sample[] }> };
 for (const scene of scenes) {
 	console.error(`${scene}: warm-up`);
 	await measure(page, scene);

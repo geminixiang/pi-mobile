@@ -45,8 +45,8 @@ assert.equal(tabOf("workspace"), "chat");
 assert.equal(rootOf("memory", true), "info");
 assert.equal(rootOf("memory", false), "info");
 
-for (const route of ["inbox", "bots", "info"] as const) assert.equal(indigoStatusBar(route), true, route);
-for (const route of ["chat", "workspace", "settings", "memory", undefined] as const) assert.equal(indigoStatusBar(route), false, route ?? "setup");
+for (const route of ["inbox", "chat", "bots", "info"] as const) assert.equal(indigoStatusBar(route), true, route);
+for (const route of ["workspace", "settings", "memory", undefined] as const) assert.equal(indigoStatusBar(route), false, route ?? "setup");
 
 const show = (bench: Bench, key: string, bot = "1") => benchStep(bench, { type: "show", bot, key });
 const close = (bench: Bench, key: string, bot = "1") => benchStep(bench, { type: "close", bot, key });

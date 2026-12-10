@@ -31,7 +31,7 @@ export function rootOf(route: Route, phone: boolean): "info" | "settings" | "wor
 }
 
 export function indigoStatusBar(route: Route | undefined): boolean {
-	return route === "inbox" || route === "bots" || route === "info";
+	return route === "inbox" || route === "chat" || route === "bots" || route === "info";
 }
 
 export function tabOf(route: Route): Tab {
