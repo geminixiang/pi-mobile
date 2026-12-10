@@ -7,16 +7,15 @@ const OUTCOME: Record<Outcome, string> = { accepted: "已確認", declined: "已
 
 export function FormCard({ callId }: { callId: string }) {
 	const interaction = useContext(InteractionContext);
-	const [sent, setSent] = useState(false);
 	const form = interaction?.forms.pending.get(callId);
 	if (!interaction || !form) return null;
 	const fields = Object.entries(form.request.schema.properties);
 	const confirmable = fields.every(([, field]) => field.type === "boolean");
 	const answer = (accept: boolean) => {
-		setSent(true);
 		interaction.answerForm(
 			callId,
 			accept ? { action: "accept", content: Object.fromEntries(fields.map(([key]) => [key, true])) } : { action: "decline" },
+			form,
 		);
 	};
 	return (
@@ -26,11 +25,11 @@ export function FormCard({ callId }: { callId: string }) {
 				<p className="form-message">{form.request.message}</p>
 				{confirmable ? null : <p className="form-unsupported">pi 還不能填這種表單，只能取消</p>}
 				<div className="form-actions">
-					<button type="button" className="form-button" disabled={sent} onClick={() => answer(false)}>
+					<button type="button" className="form-button" onClick={() => answer(false)}>
 						取消
 					</button>
 					{confirmable ? (
-						<button type="button" className="form-button primary" disabled={sent} onClick={() => answer(true)}>
+						<button type="button" className="form-button primary" onClick={() => answer(true)}>
 							{form.confirm ?? "確認"}
 						</button>
 					) : null}

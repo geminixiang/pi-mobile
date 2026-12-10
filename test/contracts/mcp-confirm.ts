@@ -12,27 +12,30 @@ const KEY = "confirm_send_1";
 
 type Seen = { method: string; headers: Record<string, string>; params: Record<string, unknown> };
 
-function statelessServer(seen: Seen[]) {
+function statelessServer(seen: Seen[], revise = false) {
 	return (init?: RequestInit): Response => {
 		const body = JSON.parse(String(init?.body));
 		const headers = Object.fromEntries(Object.entries(init?.headers ?? {}));
 		seen.push({ method: body.method, headers, params: body.params });
 		const reply = (result: unknown) => new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result }), { headers: { "content-type": "application/json" } });
 		if (body.method === "server/discover") return reply({ resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: {} } });
-		const answer = body.params.inputResponses?.[KEY];
+		const changed = revise && (body.params.requestState === "opaque-2" || body.params.inputResponses?.[KEY]?.action === "accept");
+		const key = changed ? "confirm_send_2" : KEY;
+		const requestState = changed ? "opaque-2" : "opaque-1";
+		const answer = body.params.inputResponses?.[key];
 		if (!answer) {
 			return reply({
 				resultType: "input_required",
 				inputRequests: {
-					[KEY]: {
+					[key]: {
 						method: "elicitation/create",
-						params: { mode: "form", message: "To: a@example.com\nSubject: hello", requestedSchema: { type: "object", properties: { send: { type: "boolean", title: "Send this email" } }, required: ["send"] } },
+						params: { mode: "form", message: changed ? "To: b@example.com\nChannel: work mail\nSubject: revised" : "To: a@example.com\nSubject: hello", requestedSchema: { type: "object", properties: { send: { type: "boolean", title: "Send this email" } }, required: ["send"] } },
 					},
 				},
-				requestState: "opaque-1",
+				requestState,
 			});
 		}
-		const sent = answer.action === "accept" && answer.content?.send === true && body.params.requestState === "opaque-1";
+		const sent = answer.action === "accept" && answer.content?.send === true && body.params.requestState === requestState;
 		return reply({ content: [{ type: "text", text: sent ? "sent" : "not_sent" }] });
 	};
 }
@@ -70,6 +73,35 @@ async function pendingForm(forms: Forms) {
 
 export const checks: Check[] = [
 	[
+		"a late answer to the first confirmation cannot approve its replacement at the same call id",
+		async () => {
+			const seen: Seen[] = [];
+			mcpHttp.routes = { [`POST ${URL_}`]: statelessServer(seen, true) };
+			const { runtime } = await openRuntime();
+			const bot = await runtime.createBot({ name: "tmp", job: "", avatar: "helper" });
+			const { hub, forms, run } = await sendDraftTool(runtime, bot);
+			try {
+				const result = run();
+				const first = await pendingForm(forms);
+				assert.match(first.request.message, /a@example\.com/);
+				forms.answer("call-1/1", { action: "accept", content: { send: true } }, first);
+				const revised = await pendingForm(forms);
+				assert.match(revised.request.message, /b@example\.com/);
+				assert.match(revised.request.message, /work mail/);
+				forms.answer("call-1/1", { action: "accept", content: { send: true } }, first);
+				forms.answer("call-1/1", { action: "decline" }, revised);
+				assert.match(JSON.stringify((await result).output), /"not_sent"/);
+				const continuation = seen.find((step) => step.params.requestState === "opaque-2");
+				assert.deepEqual(continuation?.params.inputResponses, { confirm_send_2: { action: "decline" } });
+				await settle();
+			} finally {
+				mcpHttp.routes = {};
+				await hub.close();
+				await runtime.close();
+			}
+		},
+	],
+	[
 		"a send the mail service gates behind a confirmation waits for the user's tap, then goes out with the same request state",
 		async () => {
 			const seen: Seen[] = [];
@@ -82,7 +114,7 @@ export const checks: Check[] = [
 				const form = await pendingForm(forms);
 				assert.equal(form.service, "Mail");
 				assert.match(form.request.message, /a@example\.com/);
-				forms.answer("call-1/1", { action: "accept", content: { send: true } });
+				forms.answer("call-1/1", { action: "accept", content: { send: true } }, form);
 				assert.match(JSON.stringify((await result).output), /"sent"/);
 				const calls = seen.filter((request) => request.method === "tools/call");
 				assert.equal(calls.length, 2);
@@ -125,8 +157,8 @@ export const checks: Check[] = [
 				await assert.rejects(run(), /never called/);
 				down = false;
 				const result = run();
-				await pendingForm(forms);
-				forms.answer("call-1/1", { action: "accept", content: { send: true } });
+				const form = await pendingForm(forms);
+				forms.answer("call-1/1", { action: "accept", content: { send: true } }, form);
 				assert.match(JSON.stringify((await result).output), /"sent"/);
 				await settle();
 			} finally {
@@ -169,8 +201,8 @@ export const checks: Check[] = [
 			const { hub, forms, run } = await sendDraftTool(runtime, bot);
 			try {
 				const result = run();
-				await pendingForm(forms);
-				forms.answer("call-1/1", { action: "decline" });
+				const form = await pendingForm(forms);
+				forms.answer("call-1/1", { action: "decline" }, form);
 				assert.match(JSON.stringify((await result).output), /not_sent/);
 			} finally {
 				mcpHttp.routes = {};
@@ -188,8 +220,8 @@ export const checks: Check[] = [
 			const { hub, forms, run } = await sendDraftTool(runtime, bot);
 			try {
 				const declined = run();
-				await pendingForm(forms);
-				forms.answer("call-1/1", { action: "decline" });
+				const form = await pendingForm(forms);
+				forms.answer("call-1/1", { action: "decline" }, form);
 				await declined;
 				await settle();
 				const result = run();

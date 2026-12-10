@@ -26,7 +26,7 @@ export const stepOf = (callId: string): string => callId.split("/")[0] ?? callId
 
 export type FormsState = { pending: ReadonlyMap<string, PendingForm>; settled: ReadonlyMap<string, readonly SettledForm[]> };
 
-type Waiting = PendingForm & { settle: (answer: FormAnswer, outcome: Outcome) => void };
+type Waiting = { shown: PendingForm; settle: (answer: FormAnswer, outcome: Outcome) => void };
 
 export type Presence = { unattended(conversationId: ConversationId): boolean; waiting(form: PendingForm): Promise<void> };
 
@@ -59,18 +59,20 @@ export class Forms {
 			};
 			const cancel = () => settle({ action: "cancel" }, "cancelled");
 			signal?.addEventListener("abort", cancel, { once: true });
-			this.#waiting.set(callId, { ...form, settle });
+			this.#waiting.set(callId, { shown: { ...form }, settle });
 			this.#changed();
 			void orLogged(this.#presence.waiting(form), "forms.notify_failed", undefined);
 		});
 	}
 
-	answer(callId: string, answer: FormAnswer): void {
-		this.#waiting.get(callId)?.settle(answer, answer.action === "accept" ? "accepted" : answer.action === "decline" ? "declined" : "cancelled");
+	answer(callId: string, answer: FormAnswer, shown: PendingForm): void {
+		const waiting = this.#waiting.get(callId);
+		if (!waiting || waiting.shown !== shown) return;
+		waiting.settle(answer, answer.action === "accept" ? "accepted" : answer.action === "decline" ? "declined" : "cancelled");
 	}
 
 	skip(conversationId: ConversationId): void {
-		for (const waiting of [...this.#waiting.values()]) if (waiting.conversationId === conversationId) waiting.settle({ action: "cancel" }, "skipped");
+		for (const waiting of [...this.#waiting.values()]) if (waiting.shown.conversationId === conversationId) waiting.settle({ action: "cancel" }, "skipped");
 	}
 
 	async load(conversationId: ConversationId): Promise<void> {
@@ -104,7 +106,7 @@ export class Forms {
 	}
 
 	#changed(): void {
-		const pending = new Map([...this.#waiting].map(([callId, { settle: _, ...form }]) => [callId, form]));
+		const pending = new Map([...this.#waiting].map(([callId, { shown }]) => [callId, shown]));
 		this.#state = { pending, settled: new Map(this.#settled) };
 		for (const listener of this.#listeners) listener();
 	}

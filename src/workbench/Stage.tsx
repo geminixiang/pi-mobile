@@ -1,6 +1,6 @@
 import type { ConversationId } from "@earendil-works/pi-durable";
 import { type ReactNode, useState } from "react";
-import type { FormAnswer } from "../agent/mcp-stateless.ts";
+import type { Forms } from "../agent/forms.ts";
 import type { AgentRuntime } from "../runtime/runtime.ts";
 import type { Workspace } from "../agent/sandbox/workspace.ts";
 import { CLOCK } from "pi-mobile-base/time";
@@ -30,7 +30,7 @@ export type StageActions = {
 	ask: (text: string) => void;
 	draft: (text: string) => void;
 	reply: (text: string) => void;
-	answerForm: (callId: string, answer: FormAnswer) => void;
+	answerForm: Forms["answer"];
 	stopTurn: () => void;
 	browser: () => void;
 	openUrl: (url: string) => void;
@@ -148,11 +148,11 @@ function StageBody(props: StageProps & { card: Card }) {
 				<Bar>
 					<span className="inline-verbs">
 						{confirmable ? (
-							<button type="button" className="primary" onClick={() => actions.answerForm(card.callId, { action: "accept", content: Object.fromEntries(fields.map(([key]) => [key, true])) })}>
+							<button type="button" className="primary" onClick={() => actions.answerForm(card.callId, { action: "accept", content: Object.fromEntries(fields.map(([key]) => [key, true])) }, card.form)}>
 								{card.form.confirm ?? "確認"}
 							</button>
 						) : null}
-						<button type="button" onClick={() => actions.answerForm(card.callId, { action: "decline" })}>
+						<button type="button" onClick={() => actions.answerForm(card.callId, { action: "decline" }, card.form)}>
 							取消
 						</button>
 					</span>

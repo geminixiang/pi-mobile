@@ -496,7 +496,7 @@ export function App() {
 					ask: (text) => void controller.send([{ type: "text", text }]).catch(fail),
 					draft: (draft) => void open(controller.id, { draft }),
 					reply: (text) => void controller.send([{ type: "text", text }], "steer").catch(fail),
-					answerForm: (callId, answer) => runtime.forms.answer(callId, answer),
+					answerForm: runtime.forms.answer.bind(runtime.forms),
 					// why: the composer's stop also puts messages the stop withdrew back into the draft, which only Chat holds
 					stopTurn: () => document.querySelector<HTMLButtonElement>(".composer .send.stop")?.click(),
 					browser: askForBrowser,
