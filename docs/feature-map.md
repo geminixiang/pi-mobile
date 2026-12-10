@@ -8,7 +8,8 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 
 | 名稱 | 也會被叫做 | 元件 | 是什麼 |
 |---|---|---|---|
-| 收件匣 | 回條 | `InboxPage` (`src/app/InboxPage.tsx`) | 待處理和回條；還沒有回條時不推斷今天沒事 |
+| 收件匣 | 回條 | `InboxPage` (`src/inbox/InboxPage.tsx`) | 待處理和回條；還沒有回條時不推斷今天沒事 |
+| 回條詳情 | 證據、草稿預覽 | `BriefDetails` (`src/inbox/InboxPage.tsx`) | 點回條開啟；分開顯示事件證據與對外結果，沒有送出控制 |
 | 主導覽 | 底部導覽 | `TabBar` (`src/app/TabBar.tsx`) | 收件匣／對話／Bot；大螢幕放在頭像條 |
 | 對話 | 聊天 | `Chat` (`src/app/chat/Chat.tsx`) | 目前 Bot 的對話 |
 | 對話標題列 | 上面那條 | `App` (`src/app/App.tsx`) | 目前 Bot、模型與思考強度；瀏覽器和工作區 |

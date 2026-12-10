@@ -114,15 +114,6 @@
 }
 .tab-head > h1 { margin: 0; font: 400 var(--candy-fs-page) / 1.1 var(--candy-display); }
 .tab-head > .icon-button { width: 44px; height: 44px; border-radius: var(--radius-full); background: var(--candy-indigo-dock); color: inherit; }
-.inbox-page { overflow: auto; }
-.inbox-empty {
-	width: min(100%, 420px); min-height: 208px; margin: auto; padding: 24px 16px 28px;
-	display: grid; place-items: center; gap: 6px; flex-shrink: 0; text-align: center;
-	border-radius: var(--candy-radius-hero); background: var(--candy-cream); color: var(--candy-ink);
-	box-shadow: inset 0 -6px var(--candy-lemon), var(--candy-shadow-ambient);
-}
-.inbox-empty > img { width: 138px; height: 125px; }
-.inbox-empty > p { margin: 0; font: 400 var(--candy-fs-sheet) / 1.2 var(--candy-display); }
 .tab-bar {
 	position: relative; z-index: 2; display: flex; gap: 4px; padding: 5px;
 	background: var(--candy-indigo-dock); color: var(--candy-on-dark); border-radius: var(--radius-full);

@@ -4,6 +4,7 @@
 @import "../browser/browser.css" layer(app);
 @import "../clouds/clouds.css" layer(app);
 @import "../interaction/interaction.css" layer(app);
+@import "../inbox/inbox.css" layer(app);
 @import "../items/items.css" layer(app);
 @import "../jobs/jobs.css" layer(app);
 @import "../mcp/mcp.css" layer(app);

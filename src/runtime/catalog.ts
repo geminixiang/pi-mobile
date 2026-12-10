@@ -22,6 +22,7 @@ import { HealthExtension } from "../health/tool.ts";
 import { NotificationsExtension } from "../notifications/tool.ts";
 import { createComputerExtension } from "../computer-screen/tool.ts";
 import { createComputerAgentsExtension } from "../computer-agents/tool.ts";
+import { BriefExtension } from "../inbox/tool.ts";
 import { createItemsExtension } from "../items/tool.ts";
 import { PhoneScreenExtension } from "../phone-screen/tool.ts";
 import { BrowserExtension } from "../browser/tool.ts";
@@ -115,6 +116,7 @@ export function builtinExtensions(deps: CatalogDeps): { extensions: Extension[];
 		createWebExtension(deps.web),
 		createTriggerExtension(deps.triggers),
 		createItemsExtension(deps.triggers),
+		BriefExtension,
 		createMemoryExtension(deps.memory),
 		InteractionExtension,
 		createSandboxExtension(workplace),

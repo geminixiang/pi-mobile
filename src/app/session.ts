@@ -12,7 +12,7 @@ import { messageOf, orLogged } from "pi-mobile-base/promise";
 import { questionStates } from "../interaction/answers.ts";
 import { inboxFile } from "../scanner-plugin.ts";
 import { isConfigured, type Settings, SettingsStore } from "../settings.ts";
-import { after, type Cancel } from "pi-mobile-base/time";
+import { after, startOfToday, type Cancel } from "pi-mobile-base/time";
 import { listenForOpenLinks, processTriggerEvents, type SharedItem } from "../triggers/events.ts";
 import { Triggers } from "../triggers/plugin.ts";
 import { onResume } from "pi-mobile-ui/platform";
@@ -120,7 +120,7 @@ export const closeItem = () => set({ openItem: undefined });
 export function boot(): void {
 	void settingsStore.load().then((loaded) => {
 		set({ settings: loaded });
-		if (isConfigured(loaded)) void start(loaded);
+		if (isConfigured(loaded)) void start(loaded, true);
 	});
 	onResume(markSeen);
 }
@@ -229,7 +229,7 @@ function markSeen(): void {
 	if (session().route === "chat" && native.implements(Triggers.seen)) void Triggers.seen({ conversation: id });
 }
 
-async function start(next: Settings): Promise<void> {
+async function start(next: Settings, launch = false): Promise<void> {
 	try {
 		const modelIds = startModelList(next);
 		const { storage, isNewDatabase } = await openAppStorage();
@@ -248,7 +248,8 @@ async function start(next: Settings): Promise<void> {
 			},
 		});
 		const openedAt = Date.now();
-		set({ runtime: opened, openError: "" });
+		const fresh = launch && (await orLogged(opened.bots().then((bots) => opened.briefs.read(bots.map((bot) => bot.id))), "inbox.launch_failed", [])).some((card) => card.at >= startOfToday());
+		set({ runtime: opened, openError: "", ...(fresh ? { route: "inbox" } : {}) });
 		const stopServing = serve(opened);
 		void opened.closed.then(async (end) => {
 			stopServing();

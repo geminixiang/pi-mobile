@@ -22,6 +22,6 @@ function doc<T extends JsonObject>(
 }
 
 export const liveOf = (view: ConversationView | undefined): LiveState | undefined => doc(view, LiveDoc);
-export const inboxOf = (view: ConversationView | undefined): InboxState | undefined => doc(view, InboxDoc);
+export const queueOf = (view: ConversationView | undefined): InboxState | undefined => doc(view, InboxDoc);
 export const agentOf = (view: ConversationView | undefined): AgentState | undefined => doc(view, AgentDoc);
 export const usageOf = (view: ConversationView | undefined): UsageState | undefined => doc(view, UsageDoc);

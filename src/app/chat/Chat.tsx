@@ -11,7 +11,7 @@ import { CopyButton, CopyIcon, PiMark, RefreshIcon, RowList } from "pi-mobile-ui
 import { type SharedKind, shareActions, SuggestionList } from "./suggestions.tsx";
 import { type CallState, Content, EntryView, finishedCalls, isEmptyAnswer } from "./Message.tsx";
 import { entryText, retriedAttempts, retrying, runFailureNote } from "../../agent/entries.ts";
-import { inboxOf, liveOf } from "../docs.ts";
+import { queueOf, liveOf } from "../docs.ts";
 import { TranscriptSkeleton } from "../Skeleton.tsx";
 import type { Prefs } from "../prefs.ts";
 import { Sheet } from "pi-mobile-ui/shell";
@@ -135,7 +135,7 @@ export function Chat({
 	const live = liveOf(view);
 	const failureNote = runFailureNote(live);
 	const offersFirstTask = !sandbox && native.has("Calendar");
-	const inbox = inboxOf(view);
+	const inbox = queueOf(view);
 	const busy = isBusy(view);
 	const partial = live?.generation?.message?.content;
 	const entries = view?.entries ?? [];

@@ -10,7 +10,7 @@ import { BotInfo } from "./bots/BotInfo.tsx";
 import { Dialog, type DialogRequest, Sheet } from "pi-mobile-ui/shell";
 import { BotsPage } from "./BotsPage.tsx";
 import { TabBar } from "./TabBar.tsx";
-import { InboxPage } from "./InboxPage.tsx";
+import { InboxPage } from "../inbox/InboxPage.tsx";
 import { rootOf, tabOf } from "./route.ts";
 import { FolderIcon, PiMark, RowList } from "pi-mobile-ui/elements";
 import { isBack } from "pi-mobile-ui/platform";
@@ -273,7 +273,7 @@ export function App() {
 		<PageStack side="right" opened={rootPage} top={stackTop}>
 			<div className={`frame frame-${layout}${wide ? " frame-wide" : ""}`} data-back={tab !== "inbox" || undefined} onKeyDown={(event) => { if (isBack(event)) back(); }}>
 				{wide ? <Rail busy={busy} list={{ ...list, onOpen: (id) => choose(id, "chat") }} navigation={navigation} /> : null}
-				{tab === "inbox" ? <InboxPage /> : null}
+				{tab === "inbox" ? <InboxPage briefs={runtime.briefs} bots={bots} /> : null}
 				{tab === "bots" ? <BotsPage list={list} onSettings={() => go("settings")} /> : null}
 				<div className="chat-space" hidden={tab !== "chat"}>
 					<div data-thinking={thinking || "off"} className="app">

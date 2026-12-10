@@ -1,4 +1,5 @@
-import { type ConversationId, defineDoc } from "@earendil-works/pi-durable";
+import type { Context } from "@earendil-works/chord/context";
+import { type CommitChange, type ConversationId, defineDoc, type DocumentReader } from "@earendil-works/pi-durable";
 import { checkpointEvery64 } from "../doc-policy.ts";
 import { DAY, localTime, soonest } from "pi-mobile-base/time";
 import type { When } from "../triggers/plugin.ts";
@@ -24,6 +25,12 @@ export const ItemDoc = defineDoc<{ items: Item[] }>({
 	initial: () => ({ items: [] }),
 	checkpointWhen: checkpointEvery64,
 });
+
+export async function itemsOf(read: DocumentReader, context: Context): Promise<readonly Item[]> {
+	return (await read.snapshot(ItemDoc, context))?.items ?? [];
+}
+
+export const itemsChanged = (changes: readonly CommitChange[]): boolean => changes.some((change) => change.type === "document" && change.record.kind === ItemDoc.definition.kind);
 
 export const ITEM_TRIGGER = "item:";
 export const REPLY_TRIGGER = "reply:";

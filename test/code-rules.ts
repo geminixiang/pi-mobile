@@ -362,6 +362,7 @@ const LAYER_OF: Record<string, Layer> = {
 	"src/github/": "feature",
 	"src/health/": "feature",
 	"src/interaction/": "feature",
+	"src/inbox/": "feature",
 	"src/items/": "feature",
 	"src/jobs/": "feature",
 	"src/mcp/": "feature",
@@ -526,7 +527,7 @@ const MAX_LINES = 400;
 const LONG_FILES: Record<string, number> = {
 	"src/agent/files/phone-env.ts": 445,
 	"src/mcp/mcp.ts": 473,
-	"src/runtime/runtime.ts": 558,
+	"src/runtime/runtime.ts": 557,
 	"src/tw-stocks/tool.ts": 465,
 	"src/app/App.tsx": 443,
 	"src/app/chat/Chat.tsx": 419,

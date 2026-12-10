@@ -1,0 +1,31 @@
+.inbox-page { overflow: hidden; }
+.inbox-note { margin: auto; }
+.inbox-empty {
+	width: min(100%, 420px); min-height: 208px; margin: auto; padding: 24px 16px 28px;
+	display: grid; place-items: center; gap: 6px; flex-shrink: 0; text-align: center;
+	border-radius: var(--candy-radius-hero); background: var(--candy-cream); color: var(--candy-ink);
+	box-shadow: inset 0 -6px var(--candy-lemon), var(--candy-shadow-ambient);
+}
+.inbox-empty > img { width: 138px; height: 125px; }
+.inbox-empty > p { margin: 0; font: 400 var(--candy-fs-sheet) / 1.2 var(--candy-display); }
+.inbox-cards { width: min(100%, 600px); min-height: 0; align-self: center; display: grid; gap: 20px; overflow: auto; padding: 8px 0 16px; }
+.inbox-lane { display: grid; gap: 10px; }
+.inbox-lane h2 { margin: 0 4px; font: 400 var(--candy-fs-action) / 1.25 var(--candy-display); }
+.brief-card {
+	display: grid; align-items: start; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px;
+	padding: 14px 12px 19px; min-width: 0; text-align: start; border-radius: var(--candy-radius-card);
+	background: var(--candy-cream); color: var(--candy-ink); box-shadow: inset 0 -5px var(--candy-lemon);
+}
+.brief-card[data-pressed] { background: color-mix(in srgb, var(--candy-cream) 80%, var(--candy-lilac)); }
+.brief-card > svg { align-self: center; color: var(--candy-muted); }
+.brief-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--candy-lilac); box-shadow: inset 0 -3px var(--candy-lilac-edge); }
+.brief-copy { min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; font-size: var(--candy-fs-prose); }
+.brief-copy > strong { font: 400 var(--candy-fs-sheet) / 1.15 var(--candy-display); }
+.brief-states { display: flex; gap: 4px; flex-wrap: wrap; }
+.brief-state { padding: 3px 7px; border-radius: var(--radius-full); background: var(--candy-indigo-dock); color: var(--candy-on-dark); font-size: var(--candy-fs-detail); }
+.brief-detail { display: grid; gap: 12px; font-family: var(--candy-body); overflow-wrap: anywhere; }
+.brief-detail :where(h3, p, ul) { margin: 0; }
+.brief-detail section { display: grid; gap: 6px; }
+.brief-detail ul { padding-inline-start: 20px; }
+.brief-byline { color: var(--muted); font-size: var(--candy-fs-detail); }
+.brief-draft { padding: 12px; border-radius: var(--radius-md); background: var(--panel-2); white-space: pre-wrap; }

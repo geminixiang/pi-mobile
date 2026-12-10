@@ -2,6 +2,7 @@ import { Forms } from "../agent/forms.ts";
 import { type ResultCard, ResultsDoc } from "../agent/results.ts";
 import { entryText } from "../agent/entries.ts";
 import { OutsideDoc, said } from "../agent/outside.ts";
+import { Briefs } from "../inbox/inbox.ts";
 import { createJudge, type Judge } from "../agent/judge.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { contentText, type ImageContent, type TextContent } from "@earendil-works/pi-ai";
@@ -137,7 +138,7 @@ type Parts = {
 };
 
 export class AgentRuntime {
-	readonly #infos: ModelInfo[];
+	readonly models: ModelInfo[];
 	readonly #harness: Harness;
 	readonly #current: { settings: Settings };
 	readonly workplaces: Workplaces;
@@ -148,6 +149,7 @@ export class AgentRuntime {
 	readonly #owners: ReadonlyMap<string, Groups>;
 	readonly mcp: McpHub;
 	readonly forms: Forms;
+	readonly briefs: Briefs;
 	readonly memories: Memories;
 	readonly skills: Skills;
 	readonly triggers: TriggerRuns;
@@ -161,7 +163,8 @@ export class AgentRuntime {
 		this.#harness = harness;
 		this.#current = parts.current;
 		this.#platform = platform;
-		this.#infos = parts.infos;
+		this.models = parts.infos;
+		this.briefs = new Briefs(harness);
 		this.workplaces = workplaces;
 		this.#placed = parts.placed;
 		this.memories = new Memories(harness);
@@ -228,10 +231,6 @@ export class AgentRuntime {
 
 	get settings(): Settings {
 		return this.#current.settings;
-	}
-
-	get models(): ModelInfo[] {
-		return this.#infos;
 	}
 
 	async apply(next: Settings): Promise<Applied> {
