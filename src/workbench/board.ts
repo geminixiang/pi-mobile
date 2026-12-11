@@ -79,7 +79,7 @@ export function boardOf(sources: Sources, bench: Bench): Board {
 function cardsOf(sources: Sources, opened: readonly string[]): Card[] {
 	const turn = sources.entries.slice(sources.entries.findLastIndex((entry) => entry.kind === "pi.user") + 1);
 	const outcomes = resultsOf(sources.entries);
-	const files = filesOf(sources.entries, outcomes, opened);
+	const files = filesOf(sources.entries, (callId) => outcomes.get(callId)?.isError === false, opened);
 	const forms = [...sources.forms].flatMap(([callId, form]): Card[] => (form.conversationId === sources.bot ? [{ key: `form:${callId}`, group: "need", kind: "form", callId, form }] : []));
 	const asks = turn.flatMap(toolCalls).flatMap((call, index, calls): Card[] => (call.name === ASK_USER ? [askCard(call, draftOf(calls.slice(0, index), outcomes, files))] : []));
 	const items = sources.items.filter((item) => item.bot === sources.bot);
@@ -155,23 +155,34 @@ function writesOf(entries: readonly EntryRecord[], succeeded: (callId: string) =
 }
 
 export function producedFiles(entries: readonly EntryRecord[]): readonly FileCard[] {
-	return filesOf(entries, resultsOf(entries), [], Infinity);
+	const succeeded = new Set<string>();
+	for (const entry of entries) {
+		const result = message(entry);
+		if (result?.role !== "toolResult") continue;
+		if (result.isError) succeeded.delete(result.toolCallId);
+		else succeeded.add(result.toolCallId);
+	}
+	return filesOf(entries, (id) => succeeded.has(id), [], Infinity);
 }
 
-function filesOf(entries: readonly EntryRecord[], results: ReadonlyMap<string, Result>, opened: readonly string[], limit = MAX_RESULTS): FileCard[] {
-	const succeeded = (callId: string) => results.get(callId)?.isError === false;
+function filesOf(entries: readonly EntryRecord[], succeeded: (callId: string) => boolean, opened: readonly string[], limit = MAX_RESULTS): FileCard[] {
 	const pages = new Map([...pageCards(entries, succeeded).values()].map((page) => [page.path, page]));
-	const writes = writesOf(entries, succeeded);
-	const pathOf = (write: Written) => String(write.call.arguments.path);
-	const written = writes.map(pathOf).toReversed();
-	const living = new Set(writes.flatMap((write) => (write.by ? [pathOf(write)] : [])));
-	const paths = [...new Set([...opened.toReversed(), ...written])].slice(0, limit).toSorted((a, b) => Number(living.has(b)) - Number(living.has(a)));
+	const byPath = new Map<string, Written[]>();
+	const living = new Map<string, Living>();
+	for (const write of writesOf(entries, succeeded).reverse()) {
+		const path = String(write.call.arguments.path);
+		const known = byPath.get(path);
+		if (known) known.push(write);
+		else byPath.set(path, [write]);
+		if (write.by && !living.has(path)) living.set(path, write.by);
+	}
+	const paths = [...new Set([...opened.toReversed(), ...byPath.keys()])].slice(0, limit).toSorted((a, b) => Number(living.has(b)) - Number(living.has(a)));
 	return paths.map((path) => {
 		const page = pages.get(path);
-		const mine = writes.filter((write) => pathOf(write) === path);
-		const [before, last] = mine.slice(-2).map((write) => write.call);
-		const previous = before?.name === "write" && last?.name === "write" && typeof before.arguments.content === "string" ? before.arguments.content : undefined;
-		return { key: fileKey(path), group: "result", kind: "file", path, title: page?.title ?? baseName(path), summary: page?.summary ?? "", version: mine.length, previous, living: mine.findLast((write) => write.by)?.by };
+		const mine = byPath.get(path) ?? [];
+		const [last, before] = mine;
+		const previous = before?.call.name === "write" && last?.call.name === "write" && typeof before.call.arguments.content === "string" ? before.call.arguments.content : undefined;
+		return { key: fileKey(path), group: "result", kind: "file", path, title: page?.title ?? baseName(path), summary: page?.summary ?? "", version: mine.length, previous, living: living.get(path) };
 	});
 }
 

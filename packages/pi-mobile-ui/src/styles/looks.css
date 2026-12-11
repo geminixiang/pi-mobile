@@ -102,11 +102,7 @@
 
 .tab-page {
 	position: relative; z-index: 0; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column;
-	padding-inline: 16px; color: var(--candy-on-dark); font-family: var(--candy-body);
-}
-.tab-page::before {
-	content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; transform: translateZ(0);
-	background: radial-gradient(ellipse at top, var(--candy-indigo-glow), var(--candy-indigo) 70%);
+	padding-inline: 16px; color: var(--text); font-family: var(--candy-body);
 }
 .tab-head {
 	min-height: calc(env(safe-area-inset-top) + 68px); padding: env(safe-area-inset-top) 4px 0;

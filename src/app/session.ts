@@ -1,6 +1,6 @@
 import { avatarOf, type Bot } from "../agent/bots.ts";
 import { startModelList } from "../agent/available-models.ts";
-import { capacitorPlatform, capacitorStorage, tintStatusBar } from "./capacitor.ts";
+import { capacitorPlatform, capacitorStorage } from "./capacitor.ts";
 import type { ConversationView } from "@earendil-works/pi-durable";
 import { AgentRuntime, type ConversationController, type ConversationId } from "../runtime/runtime.ts";
 import { away, inForeground, setWorking, stayAwakeFor } from "../keepAlive.ts";
@@ -81,11 +81,9 @@ let closing: Cancel | undefined;
 let stopView: Cancel | undefined;
 
 function set(change: Partial<Session>): void {
-	const tab = session().tab;
 	const state = store.set((current) => ({ ...current, ...change }));
 	// why: the device and perf scripts (test/device, test/perf) drive the app through these two globals
 	if ("runtime" in change || "controller" in change) Object.assign(globalThis, { piRuntime: state.runtime, piController: state.controller });
-	if (tab !== state.tab) tintStatusBar(state.tab !== "chat");
 }
 
 export const session = store.read;

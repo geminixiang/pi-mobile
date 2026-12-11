@@ -43,5 +43,6 @@
   <style>.mood { display: none } .mood:target { display: inline } .mood:target ~ .default { display: none }</style>
   <use class="mood" id="mood-happy" href="#happy"/>
   <use class="mood" id="mood-worried" href="#worried"/>
+  <use class="mood" id="mood-thinking" href="#thinking"/>
   <use class="default" href="#idle"/>
 </svg>

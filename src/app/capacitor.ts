@@ -1,6 +1,6 @@
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
 import { App } from "@capacitor/app";
-import { Capacitor, CapacitorHttp, SystemBars, SystemBarType, SystemBarsStyle } from "@capacitor/core";
+import { CapacitorHttp } from "@capacitor/core";
 import { McpClient, type McpFetch } from "@earendil-works/pi-mcp";
 import { loadModels } from "../agent/available-models.ts";
 import { refuseCleartextSecret } from "../net/cleartext.ts";
@@ -69,11 +69,6 @@ export const capacitorStorage: SettingsStorage = {
 		},
 	},
 };
-
-export function tintStatusBar(indigo: boolean): void {
-	if (!inApp || !Capacitor.isPluginAvailable("SystemBars")) return;
-	void orLogged(SystemBars.setStyle({ bar: SystemBarType.StatusBar, style: indigo ? SystemBarsStyle.Dark : SystemBarsStyle.Default }), "status_bar.style_failed", undefined);
-}
 
 export const capacitorUi: UiPlatform = {
 	haptic: (kind) => {

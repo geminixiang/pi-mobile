@@ -8,13 +8,9 @@
 :root {
 	color-scheme: light dark;
 
-	--candy-indigo: #190b3d;
-	--candy-indigo-glow: #302064;
-	--candy-indigo-dock: #332457;
 	--candy-cream: #fff2df;
 	--candy-ink: #231443;
 	--candy-muted: #65537c;
-	--candy-on-dark: #eee0ff;
 	--candy-pink: #ff3e98;
 	--candy-pink-edge: #c41565;
 	--candy-lilac: #d9baff;
@@ -40,7 +36,6 @@
 	--candy-radius-card: 22px;
 	--candy-radius-button: 18px;
 	--candy-radius-sheet: 33px;
-	--candy-shadow-ambient: 0 12px 28px #09001f61;
 	--candy-spring: cubic-bezier(0.21, 1.42, 0.38, 1);
 	--candy-rise: cubic-bezier(0.19, 0.78, 0.21, 1);
 

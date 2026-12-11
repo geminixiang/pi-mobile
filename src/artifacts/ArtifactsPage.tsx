@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronRight, FileText, FileImage, LayoutTemplate, Paperclip, ScrollText } from "lucide-react";
 import { isBack } from "pi-mobile-ui/platform";
 import { Sheet } from "pi-mobile-ui/shell";
 import { useLoaded } from "pi-mobile-ui/store";
-import { messageOf } from "pi-mobile-base/promise";
+import mascot from "pi-mobile-ui/candy/mascot.svg";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import type { Bot } from "../agent/bots.ts";
 import type { Workspace } from "../agent/sandbox/workspace.ts";
@@ -14,37 +14,32 @@ import { native } from "../native.ts";
 import { Apps } from "../phone-apps/plugin.ts";
 import { appFile } from "../phone-apps/tool.ts";
 import { isHtml, resolvePath } from "../mime.ts";
-import type { Artifact } from "./artifacts.ts";
+import type { ArtifactShelf } from "./shelf.ts";
 
-export function ArtifactsPage({ bots, collect, workspace }: { bots: readonly Bot[]; collect: (id: ConversationId) => Promise<readonly Artifact[]>; workspace: (id: ConversationId) => Promise<Workspace | undefined> }) {
-	const { value, error } = useLoaded(async () => {
-		const found = await Promise.allSettled(bots.map(async (bot) => ({ bot, items: await collect(bot.id) })));
-		return {
-			files: found.flatMap((result) => (result.status === "fulfilled" ? result.value.items.map((item) => ({ item, bot: result.value.bot.name })) : [])),
-			problems: found.flatMap((result, index) => result.status === "rejected" ? [`${bots[index]?.name ?? "Bot"}：${messageOf(result.reason)}`] : []),
-		};
-	}, [bots, collect]);
+export function ArtifactsPage({ bots, shelf, workspace }: { bots: readonly Bot[]; shelf: ArtifactShelf; workspace: (id: ConversationId) => Promise<Workspace | undefined> }) {
+	const source = useMemo(() => shelf.view(bots.map((bot) => bot.id)), [bots, shelf]);
+	const { rows, loading, offline, problems } = useSyncExternalStore(source.subscribe, source.read);
+	const names = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots]);
 	const [selected, select] = useState<string>();
-	const shown = value?.files.find(({ item }) => item.key === selected)?.item;
+	const shown = rows.find((item) => item.key === selected);
 	return (
 		<section className="tab-page artifacts-page" aria-label="成果">
 			<header className="tab-head"><h1>成果</h1></header>
 			<div className="artifacts-scroll">
-				{error ? <p role="alert">無法讀取成果：{error}</p> : null}
-				{value?.problems.map((problem) => <p key={problem} role="alert">{problem}</p>)}
-				{!value && !error ? <p>讀取成果中…</p> : null}
-				{value?.files.length === 0 && !value.problems.length ? <p>還沒有成果</p> : null}
-				{value?.files.map(({ item, bot }) => {
+				{rows.length === 0 && loading ? <div className="artifact-loading" role="status"><img src={`${mascot}#mood-thinking`} alt="" width={108} height={99} />整理中</div> : null}
+				{rows.length === 0 && !loading && problems.length === 0 ? <p>{offline ? "電腦尚未連線" : "還沒有成果"}</p> : null}
+				{rows.map((item) => {
 					const { target } = item;
 					const Icon = target.kind === "file" ? isHtml(target.path) ? LayoutTemplate : FileText : target.kind === "attachment" ? Paperclip : ScrollText;
 					return (
 						<button className="artifact-entry" type="button" key={item.key} data-kind={target.kind} onClick={() => select(item.key)}>
 							<span className="artifact-emblem"><Icon size={23} aria-hidden="true" /></span>
-							<span className="artifact-copy"><strong>{item.title}</strong><span>{bot} · {item.label}</span>{item.detail ? <span className="artifact-detail">{item.detail}</span> : null}</span>
+							<span className="artifact-copy"><strong>{item.title}</strong><span>{names.get(item.bot)} · {item.label}</span>{item.detail ? <span className="artifact-detail">{item.detail}</span> : null}</span>
 							<ChevronRight size={16} aria-hidden="true" />
 						</button>
 					);
 				})}
+				{problems.map((problem) => <p key={problem.id} role="alert">{names.get(problem.id)}：{problem.message}</p>)}
 			</div>
 			{shown?.target.kind === "file" ? <ArtifactFile key={shown.key} bot={shown.bot} path={shown.target.path} load={workspace} close={() => select(undefined)} /> : null}
 			<Sheet open={shown !== undefined && shown.target.kind !== "file"} title={shown?.title ?? "成果"} onClose={() => select(undefined)}>

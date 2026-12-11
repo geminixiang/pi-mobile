@@ -21,11 +21,37 @@ export const checks: Check[] = [["artifacts read old files and result cards acro
 		(await tx.doc(ResultsDoc, b)).cards.push({ kind: "alert", step: "evidence", source: "測試報告", quote: "這是已儲存的結果卡。" });
 	}, context);
 	await seeded.close();
-	const { runtime } = await openRuntime(storage);
+	const slower = Promise.withResolvers<void>();
+	const held = { active: false };
+	const gated = new Proxy(storage, {
+		get(target, key) {
+			if (key === "scanEntries") return async (...args: Parameters<MemoryStorage["scanEntries"]>) => {
+				if (held.active && args[0].conversationId === b) await slower.promise;
+				return target.scanEntries(...args);
+			};
+			return Reflect.get(target, key, target);
+		},
+	});
+	const { runtime } = await openRuntime(gated);
+	const ids = [a, b];
+	const before = await Promise.all(ids.map((id) => storage.scanEntries({ conversationId: id }, 100, undefined, context)));
+	held.active = true;
+	const showing = runtime.artifacts.view(ids);
+	const partial = Promise.withResolvers<void>();
+	const complete = Promise.withResolvers<void>();
+	const stop = showing.subscribe(() => {
+		const state = showing.read();
+		if (state.rows.some((row) => row.bot === a)) partial.resolve();
+		if (!state.loading) complete.resolve();
+	});
 	try {
-		const ids = [a, b];
-		const before = await Promise.all(ids.map((id) => storage.scanEntries({ conversationId: id }, 100, undefined, context)));
-		const [first, second] = await Promise.all(ids.map(runtime.artifacts));
+		await partial.promise;
+		assert.equal(showing.read().loading, true);
+		assert.deepEqual(showing.read().rows.map((row) => row.bot), [a], "a local Bot renders before the other Bot finishes reading");
+		slower.resolve();
+		await complete.promise;
+		const [first, second] = ids.map((id) => showing.read().rows.filter((row) => row.bot === id));
+		assert.equal(runtime.artifacts.view(ids).read().rows.length, 3, "the next visit renders the cached rows before subscribing");
 		assert.deepEqual(first?.map(({ bot, title, label, target }) => ({ bot, title, label, target })), [
 			{ bot: a, title: "手冊頁面", label: "HTML 頁面", target: { kind: "file", path: "report.html" } },
 		]);
@@ -36,6 +62,8 @@ export const checks: Check[] = [["artifacts read old files and result cards acro
 		assert.notEqual(first?.[0]?.key, second?.[0]?.key);
 		assert.deepEqual(await Promise.all(ids.map((id) => storage.scanEntries({ conversationId: id }, 100, undefined, context))), before);
 	} finally {
+		slower.resolve();
+		stop();
 		await runtime.close();
 	}
 }]];
