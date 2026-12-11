@@ -21,9 +21,17 @@ const TILE = {
 
 type Loaded = { state: "loading" } | { state: "ready"; cards: readonly InboxCard[] } | { state: "error"; message: string };
 
-function Statuses({ statuses }: { statuses: readonly Status[] }) {
+function Statuses({ statuses, compact }: { statuses: readonly Status[]; compact?: true }) {
 	if (statuses.length === 0) return null;
-	return <span className="brief-states">{statuses.map(({ label, text }, index) => <span className="brief-state" key={index}>{label} · {text}</span>)}</span>;
+	return (
+		<span className="brief-states">
+			{statuses.map(({ label, text }, index) => (
+				<span className="brief-state" key={index}>
+					{compact ? <><span>{[...label].length <= 6 ? label : `來源 ${index + 1}`}</span><span>{text}</span></> : `${label} · ${text}`}
+				</span>
+			))}
+		</span>
+	);
 }
 
 function BriefDetails({ card, bot, onClose, onChat }: { card: InboxCard | undefined; bot: string | undefined; onClose: () => void; onChat: (id: ConversationId) => void }) {
@@ -121,7 +129,7 @@ function InboxCards({ cards, select }: { cards: readonly InboxCard[]; select: (i
 								<button className="inbox-tile" data-tone={tone} key={cardId(item)} type="button" onClick={() => select(cardId(item))}>
 									<img src={`${icons}#tile-${icon}`} width={62} height={62} alt="" />
 									<strong>{item.proposal.title}</strong>
-									<Statuses statuses={item.statuses} />
+									<Statuses statuses={item.statuses} compact />
 								</button>
 							);
 						})}

@@ -2,7 +2,7 @@
 .inbox-wordmark { color: var(--candy-cream); font: 400 38px / 1 var(--candy-display); }
 .inbox-wordmark::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-inline-start: 3px; border-radius: var(--radius-full); background: var(--candy-pink); }
 .inbox-note { margin: auto; }
-.inbox-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.inbox-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-padding-block-end: 12px; }
 .inbox-cards { width: min(100%, 520px); margin-inline: auto; display: grid; gap: 14px; padding: 0 4px 26px; }
 .inbox-greeting { position: relative; z-index: 1; min-height: 149px; display: flex; align-items: center; padding-inline-start: 8px; }
 .inbox-greeting h1 { margin: 0; color: var(--candy-cream); font: 400 clamp(40px, 14vw, var(--candy-fs-greeting)) / 1 var(--candy-display); text-shadow: 0 4px 0 #8f6cc259, 0 7px 15px #0e052cab; }
@@ -36,6 +36,7 @@
 .inbox-next > span { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
 .inbox-next[data-pressed] { background: color-mix(in srgb, var(--candy-cream) 80%, var(--candy-lilac)); }
 .inbox-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin-block-start: 5px; }
+.inbox-tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .inbox-tile {
 	--inbox-tile-edge: var(--candy-lemon-edge); --inbox-tile-color: var(--candy-lemon); --inbox-tile-light: #fff6c7;
 	display: grid; align-content: start; justify-items: center; gap: 6px; min-height: 115px; min-width: 0; padding: 9px 5px 14px;
@@ -48,9 +49,10 @@
 .inbox-tile > img { width: 62px; height: 62px; filter: drop-shadow(0 4px 3px #35175040); }
 .inbox-tile > strong { font: 400 clamp(13px, 4vw, 17px) / 1.15 var(--candy-display); }
 .brief-states { display: flex; gap: 4px; flex-wrap: wrap; }
-.inbox-tile .brief-states { justify-content: center; }
+.inbox-tile .brief-states { max-width: 100%; justify-content: center; }
 .brief-state { min-width: 0; padding: 3px 7px; border-radius: var(--radius-full); background: var(--candy-indigo-dock); color: var(--candy-on-dark); font-size: var(--candy-fs-detail); overflow-wrap: anywhere; }
-.inbox-tile .brief-state { font-size: var(--fs-meta); }
+.inbox-tile .brief-state { display: grid; justify-items: center; padding-inline: 5px; font-size: var(--fs-meta); line-height: 1.2; }
+.inbox-tile .brief-state > span { max-width: 100%; }
 .brief-detail { display: grid; gap: 12px; font-family: var(--candy-body); overflow-wrap: anywhere; }
 .brief-detail :where(h3, p, ul) { margin: 0; }
 .brief-detail section { display: grid; gap: 6px; }
@@ -58,9 +60,26 @@
 .brief-byline { color: var(--muted); font-size: var(--candy-fs-detail); }
 .brief-draft { padding: 12px; border-radius: var(--radius-md); background: var(--panel-2); white-space: pre-wrap; }
 
+.inbox-cards:has(.inbox-tiles) { gap: 10px; padding-block-end: 12px; }
+.inbox-cards:has(.inbox-tiles) .inbox-greeting { min-height: 92px; }
+.inbox-cards:has(.inbox-tiles) .inbox-mascot { width: min(39%, 142px); }
+.inbox-cards:has(.inbox-tiles) :where(.inbox-greeting[data-hero]) .inbox-mascot { bottom: -24px; }
+.inbox-cards:has(.inbox-tiles) .inbox-hero { gap: 8px; padding: 12px 14px 16px; }
+.inbox-cards:has(.inbox-tiles) .inbox-pending { min-height: 26px; }
+.inbox-cards:has(.inbox-tiles) .inbox-preview { padding: 6px 10px; }
+.inbox-cards:has(.inbox-tiles) .inbox-view { min-height: 44px; }
+.inbox-cards:has(.inbox-tiles) .inbox-tile { min-height: 102px; padding-block: 6px 11px; }
+.inbox-cards:has(.inbox-tiles) .inbox-tile > img { width: 43px; height: 43px; }
+
 @media (max-height: 710px) {
 	.inbox-greeting { min-height: 118px; }
 	.inbox-mascot { width: min(42%, 156px); }
 	.inbox-hero { gap: 9px; padding: 14px 13px 18px; }
 	.inbox-tile > img { width: 49px; height: 49px; }
+}
+
+@media (max-height: 800px) {
+	.inbox-page:has(.inbox-tiles) .tab-head { min-height: calc(env(safe-area-inset-top) + 56px); }
+	.inbox-cards:has(.inbox-tiles) .inbox-greeting { min-height: 80px; }
+	.inbox-cards:has(.inbox-tiles) .inbox-mascot { width: min(36%, 130px); }
 }
