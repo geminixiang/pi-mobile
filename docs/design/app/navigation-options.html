@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>pi · 手機導覽提案</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="navigation-options.css">
+</head>
+<body>
+  <main class="phone nav-study" data-study="tracking">
+    <div class="study-status"><span>9:41</span><span>●●● ◔ ▰</span></div>
+    <section class="study-view" id="tracking">
+      <header class="study-head"><div><p>所有 Bot</p><h1>追蹤</h1></div><span class="study-stamp">方案 1</span></header>
+      <article class="study-hero">
+        <svg class="study-robot" viewBox="0 0 240 220"><use href="mascot.svg#thinking"/></svg>
+        <p class="study-eyebrow">下一次 · 今天 14:30</p>
+        <h2>追蹤面談確認</h2>
+        <p>求職管家 · 等待招募團隊回覆</p>
+      </article>
+      <h2 class="study-subhead">未結事項 <small>2</small></h2>
+      <article class="study-row tone-lilac"><svg><use href="icons.svg#briefcase"/></svg><div><b>補上作品集連結</b><p>求職管家 · 待處理</p></div><span>›</span></article>
+      <article class="study-row tone-mint"><svg><use href="icons.svg#chat"/></svg><div><b>等設計團隊回覆報價</b><p>專案助理 · 等待中</p></div><span>›</span></article>
+      <h2 class="study-subhead">已排程</h2>
+      <article class="study-row tone-lemon"><svg><use href="icons.svg#calendar"/></svg><div><b>整理明天的行程</b><p>生活管家 · 下一次明天 08:30</p></div><span>›</span></article>
+    </section>
+    <section class="study-view" id="results" hidden>
+      <header class="study-head"><div><p>所有 Bot</p><h1>成果</h1></div><span class="study-stamp">方案 2</span></header>
+      <article class="study-hero study-result">
+        <div class="study-cover" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p class="study-eyebrow">求職管家 · HTML 看板</p>
+        <h2>面談準備看板</h2>
+        <p>今天 09:18 更新</p>
+      </article>
+      <h2 class="study-subhead">最近成果</h2>
+      <article class="study-row tone-lilac"><svg><use href="icons.svg#briefcase"/></svg><div><b>候選機會比較</b><p>求職管家 · Markdown</p></div><span>›</span></article>
+      <article class="study-row tone-mint"><svg><use href="icons.svg#inbox"/></svg><div><b>訪談錄音整理</b><p>專案助理 · PDF</p></div><span>›</span></article>
+      <article class="study-row tone-lemon"><svg><use href="icons.svg#calendar"/></svg><div><b>本週行程摘要</b><p>生活管家 · HTML 頁面</p></div><span>›</span></article>
+    </section>
+    <section class="study-view" id="bot-info" hidden>
+      <header class="study-head info-study-head"><div><p>求職管家</p><h1>Bot 資訊</h1></div><span class="study-stamp">概念圖</span></header>
+      <article class="study-hero study-map">
+        <h2>連線圖</h2>
+        <div class="study-network">
+          <div class="study-node tone-lilac"><b>模型</b><small>已連線</small></div>
+          <svg class="study-network-robot" viewBox="0 0 240 220"><use href="mascot.svg#happy"/></svg>
+          <div class="study-node tone-mint"><b>手機</b><small>執行位置</small></div>
+        </div>
+      </article>
+      <h2 class="study-subhead">能做什麼</h2>
+      <div class="study-abilities">
+        <article class="study-tile tone-lilac"><svg><use href="icons.svg#inbox"/></svg><b>管理事項</b></article>
+        <article class="study-tile tone-mint"><svg><use href="icons.svg#calendar"/></svg><b>排程</b></article>
+        <article class="study-tile tone-lemon"><svg><use href="icons.svg#next"/></svg><b>瀏覽網頁</b></article>
+        <article class="study-tile tone-pink"><svg><use href="icons.svg#briefcase"/></svg><b>整理檔案</b></article>
+      </div>
+      <article class="study-row tone-lilac"><svg><use href="icons.svg#bot"/></svg><div><b>記憶與技能</b></div><span>›</span></article>
+    </section>
+    <nav class="study-dock" aria-label="主導覽">
+      <button type="button"><svg><use href="icons.svg#inbox"/></svg>收件匣</button>
+      <button type="button" id="tab-chat"><svg><use href="icons.svg#chat"/></svg>對話</button>
+      <button type="button" id="tab-tracking" aria-current="page"><svg><use href="icons.svg#calendar"/></svg>追蹤</button>
+      <button type="button" id="tab-results" hidden><svg><use href="icons.svg#briefcase"/></svg>成果</button>
+      <button type="button" id="tab-bot" hidden><svg><use href="icons.svg#bot"/></svg>Bot</button>
+    </nav>
+    <div class="study-home" aria-hidden="true"></div>
+  </main>
+  <script>
+    const screen = new URLSearchParams(location.search).get('screen');
+    if (screen === 'results' || screen === 'bot-info') {
+      document.querySelector('.phone').dataset.study = screen;
+      document.getElementById('tracking').hidden = true;
+      document.getElementById(screen).hidden = false;
+      document.querySelector('[aria-current=page]').removeAttribute('aria-current');
+      const tab = document.getElementById(screen === 'results' ? 'tab-results' : 'tab-bot');
+      tab.hidden = false;
+      tab.setAttribute('aria-current', 'page');
+      document.getElementById('tab-tracking').hidden = screen === 'bot-info';
+    }
+  </script>
+</body>
+</html>
