@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { type Bench, benchOf, benchStep, emptyBench, FOLDER, fileKey, MAX_OPENED, pathOf } from "../src/workbench/bench.ts";
 import { layoutAt, WIDE_MIN_HEIGHT, WIDE_MIN_WIDTH } from "../src/workbench/layout.ts";
-import { indigoStatusBar, rootOf, routeStep, tabOf, type Route } from "../src/app/route.ts";
+import { drawerOf, indigoStatusBar, rootOf, routeStep, tabOf, type Route } from "../src/app/route.ts";
 import { inViewNote, inViewPart, inViewPath } from "../src/agent/in-view.ts";
 import type { Element, Root } from "hast";
 import { type BlockMarks, changed, linesOf, markBlocks, partLabel } from "../src/workbench/changes.ts";
@@ -28,6 +28,8 @@ const paths: readonly (readonly Route[])[] = [
 	["memory", "info", "bots", "inbox"],
 	["settings", "bots", "inbox"],
 	["workspace", "chat", "inbox"],
+	["chat-memory", "chat-info", "chat", "inbox"],
+	["chat-bots", "chat", "inbox"],
 	["inbox", "inbox"],
 ];
 for (const path of paths) {
@@ -39,6 +41,18 @@ for (const path of paths) {
 	}
 }
 
+assert.equal(routeStep("chat-info", { type: "go", to: "memory" }), "chat-memory");
+assert.equal(drawerOf("chat-bots", true), "left");
+assert.equal(drawerOf("chat-info", true), "right");
+assert.equal(drawerOf("chat-memory", true), "right");
+assert.equal(rootOf("chat-memory", true), "memory");
+assert.equal(rootOf("chat-info", true), undefined);
+assert.equal(routeStep("chat-info", { type: "go", to: "inbox" }), "inbox");
+for (const route of ["chat-bots", "chat-info", "chat-memory"] as const) {
+	assert.equal(drawerOf(route, false), undefined);
+	assert.equal(routeStep(route, { type: "wide" }), "chat");
+}
+assert.equal(routeStep("info", { type: "wide" }), "info");
 assert.equal(rootOf("workspace", true), "workspace");
 assert.equal(rootOf("workspace", false), undefined);
 assert.equal(tabOf("workspace"), "chat");

@@ -23,6 +23,7 @@ import type { SharedKind } from "./chat/suggestions.tsx";
 import { loadDraftText, offerFiles, saveDraftText } from "./chat/drafts.ts";
 import { indigoStatusBar, routeStep, type Navigation, type Route } from "./route.ts";
 import { openAppStorage } from "./storage.ts";
+import { layout } from "../workbench/layout.ts";
 
 const LAST_BOT_KEY = "pi-mobile.lastBot";
 const REOPEN_AFTER_MS = 10_000;
@@ -123,6 +124,9 @@ export function boot(): void {
 		if (isConfigured(loaded)) void start(loaded, true);
 	});
 	onResume(markSeen);
+	layout.subscribe(() => {
+		if (layout.read() !== "phone") navigate({ type: "wide" });
+	});
 }
 
 async function saveSettings(edited: Settings): Promise<Settings> {

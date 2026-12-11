@@ -60,13 +60,13 @@ export abstract class Motion {
 	}
 
 	drag(position: number): void {
-		this.#stop();
+		this.stop();
 		this.reveal(true);
 		this.#place(position);
 	}
 
 	settle(open: boolean): void {
-		this.#stop();
+		this.stop();
 		const target = open ? 1 : 0;
 		if (open) this.reveal(true);
 		const from = this.#position;
@@ -76,7 +76,7 @@ export abstract class Motion {
 			const progress = animate ? (now - started) / SETTLE_MS : 1;
 			this.#place(from + (target - from) * settleCurve(progress));
 			if (progress < 1) return;
-			this.#stop();
+			this.stop();
 			if (!open) this.reveal(false);
 			this.#settled?.(open);
 		};
@@ -88,7 +88,7 @@ export abstract class Motion {
 
 	protected abstract render(position: number): void;
 
-	#stop(): void {
+	protected stop(): void {
 		this.#cancel?.();
 		this.#cancel = undefined;
 	}

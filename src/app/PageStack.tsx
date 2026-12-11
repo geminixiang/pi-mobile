@@ -3,6 +3,8 @@ import { type Source, useLast } from "pi-mobile-ui/store";
 import { haptic, isBack } from "pi-mobile-ui/platform";
 import { intentOf, Motion, positionAfter, type Sample, sampled, type Side, settlesOpen, towardOpen, velocityOf } from "pi-mobile-ui/gesture";
 
+import { ownsSidewaysDrag } from "./gestureTargets.ts";
+
 type StackPage = { key: string; content: ReactNode; onBack: () => void };
 
 class StackMotion extends Motion {
@@ -39,16 +41,6 @@ class StackMotion extends Motion {
 		this.#top?.style.setProperty("--stack", String(position));
 		this.#top?.toggleAttribute("data-shown", position > 0);
 	}
-}
-
-function ownsSidewaysDrag(target: EventTarget | null, dx: number): boolean {
-	if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true'], [data-layer]")) return true;
-	for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {
-		const room = element.scrollWidth - element.clientWidth;
-		if (room <= 1 || !/auto|scroll/.test(getComputedStyle(element).overflowX)) continue;
-		if (dx < 0 ? element.scrollLeft < room - 1 : element.scrollLeft > 0) return true;
-	}
-	return false;
 }
 
 type Drag = { from: number; fromX: number; width: number; samples: Sample[] };

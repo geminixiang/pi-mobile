@@ -529,7 +529,7 @@ const LONG_FILES: Record<string, number> = {
 	"src/mcp/mcp.ts": 473,
 	"src/runtime/runtime.ts": 557,
 	"src/tw-stocks/tool.ts": 465,
-	"src/app/App.tsx": 443,
+	"src/app/App.tsx": 406,
 	"src/app/chat/Chat.tsx": 419,
 	"src/app/bots/Links.tsx": 411,
 	"src/app/chat/Message.tsx": 515,
@@ -692,7 +692,7 @@ function generalAgentRule(): Finding[] {
 		);
 }
 
-const AGENTS_WORDS = 2713;
+const AGENTS_WORDS = 2706;
 
 function agentsSizeRule(): Finding[] {
 	const words = readFileSync("AGENTS.md", "utf8").split(/\s+/u).filter(Boolean).length;

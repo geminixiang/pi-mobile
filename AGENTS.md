@@ -41,7 +41,7 @@ Finishing the task is half the job; the other half is leaving the design better 
 - Before designing a screen or a feature, write its core purpose first (what the user gets done, which steps it saves) and cut every element that does not serve it; the user shares references they like, and what was learned from each is in `docs/research/references.md`: read it first, and add to it.
 - Before adding to an existing design, ask: if this requirement had been there from day one, what would we build? Aim the change at that, delivered in small steps; do not bolt a special case onto the nearest function.
 - Check what you touch and what you add for these red flags, and remove the ones you add:
-  - one task done two ways, e.g. a check in TS and in each native plugin or two ways to open a screen;
+  - duplicate paths (exception: phone 對話 drawers and Bot tab share BotList/BotInfo under one session route);
   - a module's internals used from outside it (another plugin reading `PhoneScreenService`);
   - a list kept in sync by hand (names repeated in code, docs, and tests);
   - one state or decision owned by more than one place;

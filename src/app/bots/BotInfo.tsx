@@ -158,7 +158,7 @@ export function BotInfo({
 	busy: boolean;
 	actions: PanelActions;
 	onClose: () => void;
-	onChat: () => void;
+	onChat: (() => void) | undefined;
 }) {
 	const [problem, setProblem] = useState<Problem>();
 	const [compacting, setCompacting] = useState(false);
@@ -198,9 +198,9 @@ export function BotInfo({
 	return (
 		<div className="bot-info-page">
 			<header className="bar bot-info-head">
-				<button type="button" className="icon-button" aria-label="返回 Bot 列表" onClick={onClose}><BackIcon /></button>
+				<button type="button" className="icon-button" aria-label={onChat ? "返回 Bot 列表" : "返回對話"} onClick={onClose}><BackIcon /></button>
 				<h1>Bot 資訊</h1>
-				<button type="button" className="bot-info-chat" onClick={onChat}>對話</button>
+				{onChat ? <button type="button" className="bot-info-chat" onClick={onChat}>對話</button> : null}
 			</header>
 			<div className="panel">
 				<button type="button" className="panel-bot" onClick={run(actions.edit)}>

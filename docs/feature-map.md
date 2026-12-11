@@ -12,7 +12,9 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 | 回條詳情 | 證據、草稿預覽 | `BriefDetails` (`src/inbox/InboxPage.tsx`) | 點回條開啟；分開顯示事件證據與對外結果。「進對話」只切到這個 Bot，不核准或送出 |
 | 主導覽 | 底部導覽 | `TabBar` (`src/app/TabBar.tsx`) | 收件匣／對話／Bot；大螢幕放在頭像條 |
 | 對話 | 聊天 | `Chat` (`src/app/chat/Chat.tsx`) | 目前 Bot 的對話 |
-| 對話標題列 | 上面那條 | `App` (`src/app/App.tsx`) | 目前 Bot、模型與思考強度；瀏覽器和工作區 |
+| 對話標題列 | 上面那條 | `App` (`src/app/App.tsx`)、`ChatIdentity` (`src/app/App.tsx`) | 目前 Bot、模型與思考強度；瀏覽器和工作區。手機點頭像開左側欄，點名稱開右側欄 |
+| Bot 列表側欄 | 左側欄 | `ChatDrawers` (`src/app/ChatDrawers.tsx`)、`BotList` (`src/app/bots/BotList.tsx`) | 手機對話從左邊緣向內滑。點 Bot 直接換到該 Bot 的對話 |
+| Bot 資訊側欄 | 右側欄 | `ChatDrawers` (`src/app/ChatDrawers.tsx`)、`BotInfo` (`src/app/bots/BotInfo.tsx`) | 手機對話從右邊緣向內滑。返回對話，不跳到 Bot 分頁 |
 | 訊息 | 回答、泡泡 | `EntryView` (`src/app/chat/Message.tsx`) | 對話裡的一則，含工作行（連續的工具呼叫併成一行）和思考過程 |
 | 結果卡 | 天氣卡、網頁卡 | `WeatherCard` (`src/interaction/ResultCards.tsx`)、`PageCard` (`src/interaction/ResultCards.tsx`)、`AlertCard` (`src/interaction/ResultCards.tsx`) | 工具的結果畫成對話裡的卡 |
 | 問題卡 | 選項 | `QuestionCard` (`src/interaction/QuestionCard.tsx`) | Bot 問你、給你選項 |
@@ -22,7 +24,7 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 | 背景指令條 | 跑中的工作 | `JobsStrip` (`src/jobs/JobsStrip.tsx`) | 電腦上在背景跑的指令，長按看最後幾行 |
 | 背景螢幕預覽 | 小視窗、背景 App | `AgentPreview` (`android/app/src/oss/java/dev/geminixiang/pimobile/AgentPreview.kt`) | 開源版的原生浮窗：即時畫面和目前動作；拖到角落，點畫面接手，× 隱藏但不停止 Bot |
 | Bot | Bot 列表 | `BotsPage` (`src/app/BotsPage.tsx`)、`BotList` (`src/app/bots/BotList.tsx`) | 所有 Bot、＋ 新增 Bot、設定 |
-| Bot 資訊 | Bot 面板 | `BotInfo` (`src/app/bots/BotInfo.tsx`) | 從 Bot 選一列打開；下列各項及進入對話 |
+| Bot 資訊 | Bot 面板 | `BotInfo` (`src/app/bots/BotInfo.tsx`) | 從 Bot 選一列打開；下列各項及進入對話。手機對話從右側欄也能看同一份 Bot 資訊 |
 | 連線圖 | 連線、模型 ← pi → 電腦 | `LinksSection` (`src/app/bots/Links.tsx`) | Bot 資訊裡顯示執行位置、連線狀態與目前速率 |
 | 能做什麼 | 工具、toolsets | `Abilities` (`src/app/bots/Abilities.tsx`) | 依用途分組的工具，點一組拉起它的工具方塊 |
 | 上下文 | context、用量 | `ContextCard` (`src/app/bots/ContextCard.tsx`) | 上下文各部分的用量，底下是「壓縮　新的上下文」 |
@@ -40,6 +42,8 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 | 工作區 | 資料夾、檔案 | `WorkspaceView` (`src/app/files/WorkspaceView.tsx`) | 從右邊蓋過對話：Bot 的資料夾，電腦上還有 git 的變更 |
 | 檔案 | 預覽 | `FileViewer` (`src/app/files/FileViewer.tsx`)、`DiffView` (`src/app/files/DiffView.tsx`) | 工作區裡打開的檔案和差異 |
 | 確認框 | 對話框 | `Dialog` (`packages/pi-mobile-ui/src/shell/Dialog.tsx`) | iOS 樣子的確認：取消、動作 |
+
+手機對話的左右側欄是 C 方案核准的雙入口例外：與 Bot 分頁共用 `BotList`、`BotInfo`，同一個 session 路由處理側欄、子頁與主導覽，不另存選取的 Bot。滑動只移動對話，底部主導覽不跟手移動。
 
 ## 設定
 
@@ -74,4 +78,4 @@ iPad 和展開的折疊機（見 DESIGN.md〈大螢幕：工作台〉）。
 
 ## 共用的骨架
 
-不是使用者會叫名字的東西，但上面的畫面靠它們排出來：`PageStack` (`src/app/PageStack.tsx`)（頁面疊上去、退回）、`Sheet` (`packages/pi-mobile-ui/src/shell/Sheet.tsx`)（底部抽屜）、`RowList` (`packages/pi-mobile-ui/src/elements/RowList.tsx`)（可有標題的列表）、`Section` (`src/app/bots/BotInfo.tsx`)（Bot 資訊的一區）、`BotAvatar` (`src/agent/BotAvatar.tsx`)、`PiMark` (`packages/pi-mobile-ui/src/elements/PiMark.tsx`)、`ModelLine` (`src/app/bots/Links.tsx`)、`Skeleton` (`src/app/Skeleton.tsx`)、`TranscriptSkeleton` (`src/app/Skeleton.tsx`)。
+不是使用者會叫名字的東西，但上面的畫面靠它們排出來：`PageStack` (`src/app/PageStack.tsx`)（頁面疊上去、退回）、`Sheet` (`packages/pi-mobile-ui/src/shell/Sheet.tsx`)（底部抽屜）、`RowList` (`packages/pi-mobile-ui/src/elements/RowList.tsx`)（可有標題的列表）、`Section` (`src/app/bots/BotInfo.tsx`)（Bot 資訊的一區）、`BotAvatar` (`src/agent/BotAvatar.tsx`)、`PiMark` (`packages/pi-mobile-ui/src/elements/PiMark.tsx`)、`ModelLine` (`src/app/bots/Links.tsx`)、`Skeleton` (`src/app/Skeleton.tsx`)、`TranscriptSkeleton` (`src/app/Skeleton.tsx`)；`ManageBot` (`src/app/bots/ManageBot.tsx`) 接上新增／編輯 Bot 的儲存與刪除。
