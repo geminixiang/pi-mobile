@@ -28,7 +28,9 @@ export type Card =
 	| { key: string; group: "moving"; kind: "watch"; agent: string; label: string; since: number }
 	| { key: string; group: "moving"; kind: "turn"; steps: readonly Step[] }
 	| { key: string; group: "result"; kind: "sources"; sources: readonly Source[] }
-	| { key: string; group: "result"; kind: "file"; path: string; title: string; summary: string; version: number; previous: string | undefined; living: Living | undefined };
+	| FileCard;
+
+type FileCard = { key: string; group: "result"; kind: "file"; path: string; title: string; summary: string; version: number; previous: string | undefined; living: Living | undefined };
 
 type Living = { schedule: string; at: number | undefined };
 
@@ -152,14 +154,18 @@ function writesOf(entries: readonly EntryRecord[], succeeded: (callId: string) =
 	return written;
 }
 
-function filesOf(entries: readonly EntryRecord[], results: ReadonlyMap<string, Result>, opened: readonly string[]): Card[] {
+export function producedFiles(entries: readonly EntryRecord[]): readonly FileCard[] {
+	return filesOf(entries, resultsOf(entries), [], Infinity);
+}
+
+function filesOf(entries: readonly EntryRecord[], results: ReadonlyMap<string, Result>, opened: readonly string[], limit = MAX_RESULTS): FileCard[] {
 	const succeeded = (callId: string) => results.get(callId)?.isError === false;
 	const pages = new Map([...pageCards(entries, succeeded).values()].map((page) => [page.path, page]));
 	const writes = writesOf(entries, succeeded);
 	const pathOf = (write: Written) => String(write.call.arguments.path);
 	const written = writes.map(pathOf).toReversed();
 	const living = new Set(writes.flatMap((write) => (write.by ? [pathOf(write)] : [])));
-	const paths = [...new Set([...opened.toReversed(), ...written])].slice(0, MAX_RESULTS).toSorted((a, b) => Number(living.has(b)) - Number(living.has(a)));
+	const paths = [...new Set([...opened.toReversed(), ...written])].slice(0, limit).toSorted((a, b) => Number(living.has(b)) - Number(living.has(a)));
 	return paths.map((path) => {
 		const page = pages.get(path);
 		const mine = writes.filter((write) => pathOf(write) === path);

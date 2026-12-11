@@ -3,6 +3,8 @@ import { defineDoc, type Harness } from "@earendil-works/pi-durable";
 import { orLogged } from "pi-mobile-base/promise";
 import { type Bot, BotIndex } from "../agent/bots.ts";
 import { FormsDoc } from "../agent/forms.ts";
+import { BriefDoc } from "../inbox/brief.ts";
+import { CalendarReceipts } from "../calendar/receipts.ts";
 import { OutsideDoc } from "../agent/outside.ts";
 import type { Platform } from "../agent/platform.ts";
 import { ResultsDoc } from "../agent/results.ts";
@@ -49,6 +51,8 @@ export async function finishRemoval(bot: Bot, { harness, platform, workplaces, j
 		await tx.retireDoc(BotSkillsDoc, bot.id);
 		await tx.retireDoc(FormsDoc, bot.id);
 		await tx.retireDoc(ResultsDoc, bot.id);
+		await tx.retireDoc(BriefDoc, bot.id);
+		await tx.retireDoc(CalendarReceipts, bot.id);
 		await tx.retireDoc(OutsideDoc, bot.id);
 		(await tx.doc(LeftFolders)).items.push(...workplaces.containers().map(({ key }) => ({ folder: bot.folder, computer: key })));
 	}, context);

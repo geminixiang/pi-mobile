@@ -130,6 +130,27 @@
 .drawer-status span { display: inline-grid; place-items: center; color: var(--faint); opacity: 0.45; }
 .drawer-status span.on { color: var(--text); opacity: 1; }
 
+.root:has(> .tab-bar) {
+	--tab-height: 52px;
+	--tab-bottom: max(8px, env(safe-area-inset-bottom));
+	--tab-reserved: calc(var(--tab-height) + var(--tab-bottom) + 6px);
+	position: relative;
+}
+.root:has(> .tab-bar) > .page-stack { height: calc(100% - var(--tab-reserved)); }
+.root:has(> .tab-content) > .page-stack { display: none; }
+.tab-content { position: absolute; inset: 0 0 var(--tab-reserved); display: flex; flex-direction: column; background: var(--candy-indigo); }
+.tab-bar {
+	position: absolute; inset-inline: 12px; bottom: var(--tab-bottom); height: var(--tab-height); z-index: 2;
+	display: flex; align-items: stretch; gap: 4px; padding: 4px;
+	border-radius: var(--radius-full); background: var(--candy-indigo-dock); color: var(--candy-on-dark);
+}
+.tab-bar > button {
+	flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+	border-radius: var(--radius-full); font: 400 var(--candy-fs-prose) / 1.1 var(--candy-display);
+}
+.tab-bar > button[aria-current] { background: var(--candy-lilac); color: var(--candy-ink); }
+.root:has(.app[data-side-shown], .browser-sheet[data-back], .dial, .artifact-preview) > .tab-bar { visibility: hidden; }
+
 .frame-phone { display: contents; }
 .frame-wide {
 	--rail-w: 84px;

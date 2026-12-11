@@ -1,6 +1,6 @@
 import { avatarOf, type Bot } from "../agent/bots.ts";
 import { startModelList } from "../agent/available-models.ts";
-import { capacitorPlatform, capacitorStorage } from "./capacitor.ts";
+import { capacitorPlatform, capacitorStorage, tintStatusBar } from "./capacitor.ts";
 import type { ConversationView } from "@earendil-works/pi-durable";
 import { AgentRuntime, type ConversationController, type ConversationId } from "../runtime/runtime.ts";
 import { away, inForeground, setWorking, stayAwakeFor } from "../keepAlive.ts";
@@ -23,12 +23,15 @@ import type { SharedKind } from "./chat/suggestions.tsx";
 import { loadDraftText, offerFiles, saveDraftText } from "./chat/drafts.ts";
 import type { Place } from "./SidePanel.tsx";
 import { openAppStorage } from "./storage.ts";
+import { layout } from "../workbench/layout.ts";
 
 const LAST_BOT_KEY = "pi-mobile.lastBot";
 const REOPEN_AFTER_MS = 10_000;
 const SWEEP_AFTER_MS = 10_000;
 const MAX_NOTICES = 3;
 const SETTINGS_APPLY_MS = 800;
+
+export type MainTab = "inbox" | "chat" | "artifacts";
 
 type Overlay = "drawer" | "panel" | "model" | "settings" | "botMemory" | "workspace" | undefined;
 
@@ -45,6 +48,7 @@ type Session = {
 	chatKey: number;
 	pending: { shared?: SharedKind; focus: boolean };
 	overlay: Overlay;
+	tab: MainTab;
 	sharing: { draft: string; files: File[] } | undefined;
 	openItem: string | undefined;
 	notices: readonly Notice[];
@@ -67,6 +71,7 @@ const store = cell<Session>({
 	chatKey: 0,
 	pending: { focus: false },
 	overlay: undefined,
+	tab: "chat",
 	sharing: undefined,
 	openItem: undefined,
 	notices: [],
@@ -76,9 +81,11 @@ let closing: Cancel | undefined;
 let stopView: Cancel | undefined;
 
 function set(change: Partial<Session>): void {
+	const tab = session().tab;
 	const state = store.set((current) => ({ ...current, ...change }));
 	// why: the device and perf scripts (test/device, test/perf) drive the app through these two globals
 	if ("runtime" in change || "controller" in change) Object.assign(globalThis, { piRuntime: state.runtime, piController: state.controller });
+	if (tab !== state.tab) tintStatusBar(state.tab !== "chat");
 }
 
 export const session = store.read;
@@ -105,11 +112,17 @@ export function dismissNotices(ids: readonly number[]): void {
 	set({ notices: session().notices.filter((notice) => !ids.includes(notice.id)) });
 }
 
+export function selectTab(tab: MainTab): void {
+	if (session().tab === tab || session().overlay !== undefined) return;
+	set({ tab });
+	if (tab === "chat") markSeen();
+}
+
 export function show(overlay: Overlay): void {
 	const { overlay: current, runtime, controller } = session();
 	if (overlay === current) return;
 	if (overlay === "panel" && controller) runtime?.workplaces.check(String(controller.id));
-	set({ overlay });
+	set(overlay === undefined ? { overlay } : { overlay, tab: "chat" });
 }
 
 export const stopSharing = () => set({ sharing: undefined });
@@ -121,6 +134,7 @@ export function boot(): void {
 		if (isConfigured(loaded)) void start(loaded);
 	});
 	onResume(markSeen);
+	layout.subscribe(() => { if (layout.read() !== "phone") selectTab("chat"); });
 }
 
 async function saveSettings(edited: Settings): Promise<Settings> {
@@ -170,7 +184,10 @@ async function applySettings(next: Settings, blank: boolean): Promise<void> {
 export async function open(id: ConversationId, { draft, files, shared, focus, keepOverlay }: Opening = {}): Promise<void> {
 	const { runtime, controller } = session();
 	if (!runtime) return;
-	if (!keepOverlay) show(undefined);
+	if (!keepOverlay) {
+		show(undefined);
+		selectTab("chat");
+	}
 	if (id === controller?.id && draft === undefined) return markSeen();
 	controller?.dispose();
 	const next = await runtime.openConversation(id);
@@ -244,7 +261,7 @@ async function start(next: Settings): Promise<void> {
 			onReport: notify,
 			openUrl: (url) => System.openExternal({ url }),
 			notify: async (title, text, conversationId, bot) => {
-				if (session().controller?.id === conversationId && (await inForeground())) return "watching";
+				if (session().tab === "chat" && session().controller?.id === conversationId && (await inForeground())) return "watching";
 				if (!native.implements(Triggers.notify)) return "off";
 				const { shown } = await Triggers.notify({ title, text, conversation: String(conversationId), ...(bot ? { bot: bot.name, avatar: bot.avatar } : {}) });
 				return shown ? "shown" : "off";
@@ -281,7 +298,7 @@ function serve(runtime: AgentRuntime): Cancel {
 		const kind = item.source === "assist" ? "screen" : sharedKind(files);
 		const last = lastBot(items) ?? (items.length === 1 ? items[0] : undefined);
 		if (last && (kind === "screen" || items.length === 1)) await open(last.id, { draft: item.source === "assist" ? "" : draft, files, shared: kind });
-		else set({ sharing: { draft, files } });
+		else set({ sharing: { draft, files }, tab: "chat" });
 	};
 	const follow = async (conversation: string, item: string | undefined) => {
 		const target = botWithId(await runtime.bots(), conversation);

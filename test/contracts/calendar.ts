@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import type { ToolExecutionApi } from "@earendil-works/pi-durable";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { defineExtension, hook, ToolTask, type JsonObject } from "@earendil-works/pi-durable";
+import { contentText } from "@earendil-works/pi-ai";
+import { toolRuntime } from "./fixtures.ts";
 import type { CalendarAccess } from "../../src/agent/calendar-access.ts";
 import { type CalendarStore, createCalendarExtension } from "../../src/calendar/tool.ts";
 import { localTime } from "pi-mobile-base/time";
@@ -26,25 +27,41 @@ function phone(access: Partial<CalendarAccess>) {
 		insertEvent: async ({ calendarId }) => (inserted.push(calendarId), { id: 9 }),
 		deleteEvent: async ({ id }) => (deleted.push(id), { repeating: false }),
 	};
-	const tools = createCalendarExtension({ hidden: [], writable: [], shared: false, ...access }, store).tools ?? [];
-	// why: these tools read nothing from their api; a whole Harness is not what these checks are about
-	const api = {} as unknown as ToolExecutionApi;
-	const run = (name: string, args: Record<string, unknown> = {}) => {
-		const tool = tools.find((candidate) => candidate.name === name);
-		assert(tool, `${name} exists`);
-		return tool.execute(args, api, BACKGROUND_CONTEXT).then((result) => JSON.stringify(result));
+	const extension = createCalendarExtension({ hidden: [], writable: [], shared: false, ...access }, store);
+	const readOutput: string[] = [];
+	const observer = defineExtension({
+		name: "calendar_contract_observer",
+		hooks: [hook(ToolTask, {
+			afterTool: (call, result) => {
+				if (call.name === "read_calendar_events") readOutput.push(contentText(result.output ?? [], ""));
+				return undefined;
+			},
+		})],
+	});
+	const run = async (name: string, args: JsonObject = {}) => {
+		const runtime = await toolRuntime([extension, observer]);
+		try {
+			const { id } = await runtime.create();
+			const result = await runtime.call(id, name, args);
+			if (result.isError) throw new Error(result.text);
+			return result.text;
+		} finally {
+			await runtime.close();
+		}
 	};
-	return { run, inserted, deleted };
+	return { run, inserted, deleted, readOutput };
 }
 
 export const checks: Check[] = [
 	[
 		"an account the user hid is never read, and the bot is told not to bring it up",
 		async () => {
-			const seen = await phone({ hidden: [key(home)] }).run("read_calendar_events");
+			const { run, readOutput } = phone({ hidden: [key(home)] });
+			const seen = await run("read_calendar_events");
 			assert.match(seen, /title w/);
 			assert.doesNotMatch(seen, /title h/);
-			assert.match(seen, /left out on purpose/);
+			assert.equal(readOutput.length, 1);
+			assert.match(readOutput.join(), /left out on purpose/);
 		},
 	],
 	[

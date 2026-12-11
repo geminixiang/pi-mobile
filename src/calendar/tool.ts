@@ -1,3 +1,5 @@
+import { orLogged } from "pi-mobile-base/promise";
+import { CalendarReceipts } from "./receipts.ts";
 import { Calendar, type PhoneCalendar, type PhoneEvent } from "./plugin.ts";
 import { Type } from "typebox";
 import { defineExtension } from "@earendil-works/pi-durable";
@@ -67,6 +69,8 @@ async function writableCalendars(access: CalendarAccess, store: CalendarStore): 
 		.filter((calendar) => calendar.writable && canWrite(access, calendar))
 		.sort((a, b) => Number(b.id === access.defaultCalendar) - Number(a.id === access.defaultCalendar));
 }
+
+const KEPT_RECEIPTS = 100;
 
 const NO_WRITABLE =
 	"No calendar is enabled for adding events. Tell the user to open Settings → 行事曆 and turn on 寫入 for the account to use; do not suggest another way to add it.";
@@ -188,7 +192,7 @@ export function createCalendarExtension(access: CalendarAccess, store: CalendarS
 			location: Type.Optional(Type.String({ description: "Where; an address or place name" })),
 			notes: Type.Optional(Type.String({ description: "Anything else to remember" })),
 		}),
-		execute: async (args) => {
+		execute: async (args, api, context) => {
 			const allDay = args.all_day ?? false;
 			const times = eventTimes(args.start, args.end, allDay);
 			const calendars = await writableCalendars(access, store);
@@ -209,7 +213,13 @@ export function createCalendarExtension(access: CalendarAccess, store: CalendarS
 				location: args.location,
 				description: args.notes,
 			});
-			return text(`Added event ${created.id} to "${calendar.name}" (${calendar.account}): ${describeTimes(times, allDay)}.`);
+			const recorded = await orLogged(api.commit(async (tx) => {
+				const { added } = await tx.doc(CalendarReceipts, api.conversationId);
+				added.push({ id: String(created.id), title: args.title, begin: times.begin, allDay });
+				if (added.length > KEPT_RECEIPTS) added.splice(0, added.length - KEPT_RECEIPTS);
+				return true;
+			}, context), "calendar.receipt_failed", false);
+			return text(`Added event ${created.id} to "${calendar.name}" (${calendar.account}): ${describeTimes(times, allDay)}.${recorded ? "" : " The event was added, but its inbox receipt could not be saved. Do not retry the insertion."}`);
 		},
 	});
 

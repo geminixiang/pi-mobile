@@ -1,9 +1,12 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { contentText, type FauxResponseStep } from "@earendil-works/pi-ai";
-import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
+import assert from "node:assert/strict";
+import { contentText, fauxAssistantMessage, fauxToolCall, type FauxResponseStep } from "@earendil-works/pi-ai";
+import { createRegistry, defineExtension, type Extension, Harness, type JsonObject, MemoryStorage, type Storage } from "@earendil-works/pi-durable";
+import { Type } from "typebox";
 import { AgentRuntime, type ConversationId } from "../../src/runtime/runtime.ts";
 import { faux, platform, settings } from "./setup.ts";
 import type { Traffic } from "../../src/net/traffic.ts";
+import { defineAppTool } from "../../src/agent/tools/common.ts";
 
 export const context = BACKGROUND_CONTEXT;
 
@@ -94,6 +97,43 @@ export async function toolResults(storage: MemoryStorage, id: ConversationId) {
 				)
 			: [],
 	);
+}
+
+export async function toolRuntime(extensions: readonly Extension[], storage = new MemoryStorage()) {
+	const dispatch = defineExtension({
+		name: "contract_dispatch",
+		tools: [defineAppTool({
+			name: "contract_call",
+			groups: "always",
+			reach: "model",
+			effect: "direct",
+			description: "Run a tool through the Harness's callable surface in contract tests.",
+			parameters: Type.Object({ name: Type.String(), args: Type.Object({}, { additionalProperties: true }) }),
+			execute: async ({ name, args }, api, context) => {
+				const result = await api.executeTool(name, { ...args }, context);
+				const value = result.structuredOutput;
+				return { isError: result.isError, output: [{ type: "text", text: typeof value === "string" && value ? value : JSON.stringify(result.isError ? result.diagnostics : value ?? null) }] };
+			},
+		})],
+	});
+	const installed = [...extensions, dispatch];
+	const registry = createRegistry();
+	for (const extension of installed) registry.install(extension);
+	const { models } = await platform.models(settings, () => settings.compactAt);
+	const harness = await Harness.open(storage, { models, registry, settings: { extensions: installed } }, context);
+	const create = () => harness.createConversation({ ownership: { kind: "ownerless" }, agent: { model: { provider: "faux", modelId: "model" }, compaction: { keepRecentTokens: 1 } } }, context);
+	const call = async (id: ConversationId, name: string, args: JsonObject, via: "script" | "model" = "script") => {
+		const conversation = await harness.conversation(id, context);
+		assert(conversation);
+		const tool = via === "script" ? "contract_call" : name;
+		faux.setResponses([fauxAssistantMessage(fauxToolCall(tool, via === "script" ? { name, args } : args), { stopReason: "toolUse" }), fauxAssistantMessage("done")]);
+		await conversation.submit({ type: "input", content: [{ type: "text", text: "go" }] }, context);
+		await conversation.waitForIdle(context);
+		const result = (await toolResults(storage, id)).find((entry) => entry.name === tool);
+		assert(result, `No result for ${name}`);
+		return result;
+	};
+	return { harness, storage, create, call, close: () => harness.close(context) };
 }
 
 export async function entriesOf(storage: MemoryStorage, id: ConversationId, kind: string): Promise<number> {

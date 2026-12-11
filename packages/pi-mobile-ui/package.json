@@ -12,7 +12,9 @@
 		"./message": "./src/message/index.ts",
 		"./elements": "./src/elements/index.ts",
 		"./fonts": "./src/styles/fonts.ts",
-		"./styles.css": "./src/styles.css"
+		"./styles.css": "./src/styles.css",
+		"./candy/mascot.svg": "./assets/candy/mascot.svg",
+		"./candy/icons.svg": "./assets/candy/icons.svg"
 	},
 	"dependencies": {
 		"@base-ui/react": "1.9.0",

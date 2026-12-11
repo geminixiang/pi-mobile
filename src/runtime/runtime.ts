@@ -2,6 +2,8 @@ import { Forms } from "../agent/forms.ts";
 import { type ResultCard, ResultsDoc } from "../agent/results.ts";
 import { entryText } from "../agent/entries.ts";
 import { OutsideDoc, said } from "../agent/outside.ts";
+import { Briefs } from "../inbox/inbox.ts";
+import { readArtifacts } from "../artifacts/artifacts.ts";
 import { createJudge, type Judge } from "../agent/judge.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { contentText, type ImageContent, type TextContent } from "@earendil-works/pi-ai";
@@ -50,9 +52,7 @@ import { type Placed, Workplaces } from "../agent/workplaces.ts";
 import { MODEL_RETRY } from "../agent/retry.ts";
 
 const context = BACKGROUND_CONTEXT;
-
 export type UserContent = (TextContent | ImageContent)[];
-
 export type BusyMode = "steer" | "followUp";
 
 export interface ConversationController {
@@ -137,7 +137,9 @@ type Parts = {
 };
 
 export class AgentRuntime {
-	readonly #infos: ModelInfo[];
+	readonly models: ModelInfo[];
+	readonly briefs: Briefs;
+	readonly artifacts: (bot: ConversationId) => ReturnType<typeof readArtifacts>;
 	readonly #harness: Harness;
 	readonly #current: { settings: Settings };
 	readonly workplaces: Workplaces;
@@ -161,7 +163,9 @@ export class AgentRuntime {
 		this.#harness = harness;
 		this.#current = parts.current;
 		this.#platform = platform;
-		this.#infos = parts.infos;
+		this.models = parts.infos;
+		this.briefs = new Briefs(harness);
+		this.artifacts = (bot) => readArtifacts(harness, bot);
 		this.workplaces = workplaces;
 		this.#placed = parts.placed;
 		this.memories = new Memories(harness);
@@ -228,10 +232,6 @@ export class AgentRuntime {
 
 	get settings(): Settings {
 		return this.#current.settings;
-	}
-
-	get models(): ModelInfo[] {
-		return this.#infos;
 	}
 
 	async apply(next: Settings): Promise<Applied> {

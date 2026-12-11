@@ -3941,6 +3941,33 @@
 		"sends": false
 	},
 	{
+		"extension": "inbox_brief",
+		"groups": "always",
+		"name": "publish_brief",
+		"description_chars": 134,
+		"deferred": false,
+		"callers": [
+			"tools"
+		],
+		"parameters": {
+			"additionalProperties": false,
+			"properties": {
+				"cards": {
+					"description": "Card proposals in the installed publish-brief skill's format."
+				}
+			},
+			"required": [
+				"cards"
+			],
+			"type": "object"
+		},
+		"structuredOutput": null,
+		"effect": "direct",
+		"needs": [],
+		"outside": null,
+		"sends": false
+	},
+	{
 		"extension": "memory",
 		"groups": "always",
 		"name": "update_memory",

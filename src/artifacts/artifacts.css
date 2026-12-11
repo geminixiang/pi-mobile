@@ -1,0 +1,17 @@
+.artifacts-scroll { min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 10px; width: min(100%, 520px); margin-inline: auto; padding: 4px 2px 20px; }
+.artifact-entry {
+	flex-shrink: 0; min-height: 72px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 11px;
+	padding: 10px 12px 14px; border-radius: var(--candy-radius-card); text-align: start; color: var(--candy-ink);
+	background: var(--candy-lilac); box-shadow: inset 0 -4px var(--candy-lilac-edge);
+}
+.artifact-entry[data-kind="attachment"] { background: var(--candy-mint); box-shadow: inset 0 -4px var(--candy-mint-edge); }
+.artifact-entry[data-kind="result"] { background: var(--candy-lemon); box-shadow: inset 0 -4px var(--candy-lemon-edge); }
+.artifact-emblem { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-lg); background: #ffffff58; }
+.artifact-copy { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.artifact-copy > strong { font: 400 var(--candy-fs-action) / 1.2 var(--candy-display); }
+.artifact-copy > span { font: 400 var(--fs-meta) / 1.4 var(--candy-body); color: var(--candy-muted); }
+.artifact-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.artifact-preview { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text); z-index: 1; }
+.artifact-preview-status { display: grid; justify-items: start; gap: 8px; padding: var(--top) var(--space); }
+.artifact-attachment { display: grid; gap: 10px; min-width: 0; }
+.artifact-attachment pre { white-space: pre-wrap; overflow-wrap: anywhere; }

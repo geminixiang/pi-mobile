@@ -1,8 +1,10 @@
 @import "pi-mobile-ui/styles.css" layer(app);
 @import "./styles.css" layer(app);
 @import "../agent/agent.css" layer(app);
+@import "../artifacts/artifacts.css" layer(app);
 @import "../browser/browser.css" layer(app);
 @import "../clouds/clouds.css" layer(app);
+@import "../inbox/inbox.css" layer(app);
 @import "../interaction/interaction.css" layer(app);
 @import "../items/items.css" layer(app);
 @import "../jobs/jobs.css" layer(app);

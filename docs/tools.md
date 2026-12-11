@@ -132,7 +132,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 - **電腦上的 agent**（`computer_agents`）：`list_agents`、`read_agent`、`tell_agent`、`answer_agent`
 - **電腦**（`computer_shell`）：`read`†、`write`†、`edit`†、`bash`†
 - **檔案**（`files`）：`read`†、`write`†、`edit`†、`bash`†
-- **固定開著**（沒有開關）：`read_skill`、`save_skill`†、`read_attachment`＊、`scan_document`、`codemode`†、`create_schedule`、`schedule_followup`、`list_schedules`、`delete_schedule`、`notify`、`note_item`、`list_items`、`update_memory`†、`ask_user`†、`tool_search`†
+- **固定開著**（沒有開關）：`read_skill`、`save_skill`†、`read_attachment`＊、`scan_document`、`codemode`†、`create_schedule`、`schedule_followup`、`list_schedules`、`delete_schedule`、`notify`、`note_item`、`list_items`、`publish_brief`、`update_memory`†、`ask_user`†、`tool_search`†
 
 <!-- 工具總圖結束 -->
 
@@ -210,6 +210,7 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 | `delete_schedule` | 固定開啟 | 刪排程 | 直接 | |
 | `notify` | 固定開啟 | 發通知 | 直接 | |
 | `update_memory` | 固定開啟 | 改 MEMORY.md | 直接（每次都是一個看得到的步驟） | |
+| `publish_brief` | 固定開啟 | 在 Bot 資訊[開啟發布回條](design/publish-brief-skill.md)的 Bot，替換自己的唯讀收件匣回條；不送出、不核准 | 直接 | |
 | `note_item` | 固定開啟 | 記下、更新、結案一筆所有 Bot 共用的事項（要做、在等、完成），`next_at` 到了叫醒負責的 Bot；在等的回覆來了也會叫醒（`wake_app`、`wake_contains`） | 直接 | 見 [design/life-items.md](design/life-items.md) |
 | `list_items` | 固定開啟 | 列出還沒結案的事項，預設只有這個 Bot 的 | 唯讀 | |
 | `tool_search` | 固定開啟 | 載入需要時才載入的工具 | 唯讀 | |
@@ -226,6 +227,12 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 4. **更新這份文件**：更新下面的表格，並在「紀錄」加一行。
 
 ## 目前的量測
+
+| 工具（Android 模擬器） | 方式 | 定義字元 | 短請求全開 | 短請求全關 |
+|---|---|---:|---:|---:|
+| `publish_brief` | 只給腳本 | 304 | 4,732 → 4,742 tokens | 3,143 → 3,153 tokens |
+
+`test/device/tool-cost.sh` 前後各用暫時 Bot；提供給模型的常駐工具定義同為 8,108 字元。新增的是程式模式的簽名，詳細 schema 不直接放進模型工具。S24 待整合後同場量測。
 
 2026-10-22 的量測，當時工具全部直接提供；2026-10-23 改成程式模式為主之後，每次請求的大小見〈紀錄〉，這張表等重新量過再更新。
 
@@ -293,6 +300,8 @@ Bot 的每次請求都帶著它能用的工具說明（名稱、描述、參數 
 
 | 日期 | 變更與設計理由 | 提示／快照成本 | 依據與備註 |
 |---|---|---|---|
+| 2026-12-11 | **發布回條改成 Bot 資訊內建開關**：未開啟不列技能也不能發布；保留 `publish_brief` 為固定開啟、只給腳本，由執行入口檢查技能，不增加第二個工具組開關 | `emulator-5556` 兩個全新 Bot，同一模型短請求：技能關 4,736、開 4,780 tokens；提供的工具定義字元兩者同為 8,455（各組 `offered` 合計）。快照未變 | 技能全文按需讀；開啟後三個自然問題皆發布，沒有外部動作。額外成本是開啟後才列的技能目錄項目 |
+| 2026-12-11 | **`publish_brief`**：已安裝發布技能的 Bot 才能替換自己的唯讀收件匣回條。證據和對外結果分開，不從草稿或摘要推斷已核准、已寄或已送件 | 定義 304 字元；Android 模擬器短請求增加 10 tokens。更新工具與提示快照 | `test/contracts/briefs.ts` 驗證反例與舊庫；S24 工具成本和自然問題延到最後同一輪 |
 | 2026-12-03 | **先回答，再問下一步**：`preamble` 要求先用文字回答，再呼叫後續的 `ask_user`；問題卡仍結束回合，核准草稿仍可放在 `shows` | `preamble` +44 字元；模擬器 GPT-6.2 Sol 的可比請求 +10 tokens | `test/prompt.ts` 更新快照。模擬器前後各測 3 個決策情境中的事實問句、2 個決策、1 個草稿核准：未重現有卡沒答案；原題「先別做」改後有 1 次沒出卡，明確限定「等我選了再設定提醒」後，兩版皆 2/2 出卡，核准皆保留全文 |
 | 2026-12-03 | Android `System.watchNetwork` 跟電腦連線一起開關，背景切網也能喚醒重連 | 原生快照多一個 Android 方法與事件；工具介面和提示不變 | `test/contracts/resume.ts` |
 | 2026-11-25 | **電腦上的 agent 跨所有配對電腦**：`list_agents` 同時問每台配對電腦（每台約 4 秒，沒回的只佔一行），id 帶電腦（`<電腦>/<id>`，電腦是 Tailscale 名稱的第一段），`read/tell/answer_agent` 與等它做完的 watch 依 id 的電腦送；不帶電腦的舊 id 仍指 Bot 自己的電腦，存著的 watch 不用遷移。背景指令只列執行中與結束一小時內的；Rex agent 的名字先用視窗標籤。提示說明不用 ssh、兩個都符合時用 `ask_user` 問。快照改動：`agent` 參數說明換成帶電腦的例子（原本的 `rex:c834ae` 例子是錯的格式），`list_agents` 說明改寫（[design/computer-agents.md](design/computer-agents.md)） | `TOOL_CHARS`：`list_agents` 從 557 降到 551、`read_agent` 從 540 降到 533、`tell_agent` 從 760 降到 753、`answer_agent` 從 827 降到 820；`computer_agents` 段落從 447 增到 634 字元（上限 800） | `test/computer-agents.ts`、`test/contracts/computer-agents.ts`；S24 實測（GPT-6.1 Sol，Bot 在 Mac mini，兩台 Mac 已配對）：清空對話後短請求的提示從 5,173 增到 5,210 tokens；「切過去 Air 看」原本 144 秒、20 次呼叫且用 ssh，改後 24 秒、2 次呼叫、不用 ssh；「pi-linux 拆 kernel lock 那個進度」從 24 秒降到 19 秒，不再混進另一個 agent；「pi-mobile 那個」有兩個符合時改用 `ask_user` 選項問 |

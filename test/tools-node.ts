@@ -87,6 +87,7 @@ function interfaceOf(extension: string, tool: ToolRegistration): ToolInterface {
 const tools = extensions.flatMap((extension) => (extension.tools ?? []).map((tool) => ({ tool, iface: interfaceOf(extension.name, tool) })));
 
 const TOOL_CHARS: Record<string, number> = {
+	publish_brief: 304,
 	device_info: 294,
 	get_location: 221,
 	read_sensors: 384,

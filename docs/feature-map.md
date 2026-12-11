@@ -8,6 +8,10 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 
 | 名稱 | 也會被叫做 | 元件 | 是什麼 |
 |---|---|---|---|
+| 主導覽 | 底欄 | `PhoneTabs` (`src/app/PhoneTabs.tsx`) | 收件匣／對話／成果。側欄露出時不顯示底欄 |
+| 收件匣 | 回條 | `InboxPage` (`src/inbox/InboxPage.tsx`) | 待決定首卡與彩色回條磚。點回條看來源和草稿，詳情只讀 |
+| 回條詳情 | 看來源 | `BriefDetails` (`src/inbox/InboxPage.tsx`) | 完整來源與草稿；「進對話」回到發布 Bot |
+| 成果 | 跨 Bot 成果 | `ArtifactsPage` (`src/artifacts/ArtifactsPage.tsx`) | 找所有 Bot 的檔案、HTML、附件和報告，開現有檢視器 |
 | 對話 | 聊天、卡片 | `Chat` (`src/app/chat/Chat.tsx`) | 中間那張卡片：一個 Bot 唯一的一條對話 |
 | 標題列膠囊 | 上面那條、標題列 | `App` (`src/app/App.tsx`) | 浮在對話上的兩顆膠囊：左邊 Bot（頭像、名字、模型、上下文圈），右邊工具（瀏覽器、資料夾、⋯） |
 | 訊息 | 回答、泡泡 | `EntryView` (`src/app/chat/Message.tsx`) | 對話裡的一則，含工作行（連續的工具呼叫併成一行）和思考過程 |
@@ -25,7 +29,7 @@ pi mobile 的每個畫面和每個部分，從使用者看到的樣子列出：�
 | 上下文 | context、用量 | `ContextCard` (`src/app/bots/ContextCard.tsx`) | 上下文各部分的用量，底下是「壓縮　新的上下文」 |
 | 自動化 | 排程、觸發 | `TriggerList` (`src/triggers/TriggerList.tsx`) | 這個 Bot 的自動化；設定裡的「自動化」列出全部 |
 | 記憶 | MEMORY.md | `MemoryView` (`src/memory/MemoryView.tsx`) | Bot 的記憶，從右側欄往右推進來的整頁；設定裡的「全域記憶」是同一個元件 |
-| 技能 | skills | `SkillsSheet` (`src/skills/SkillsSheet.tsx`) | 右側欄「其他 › 技能」拉起的清單：這個 Bot 和使用者一起存的技能，點一個看全文、可以刪除 |
+| 技能 | skills | `SkillsSheet` (`src/skills/SkillsSheet.tsx`) | 右側欄「其他 › 技能」拉起的清單：可單獨開啟本 Bot 的發布回條技能；自訂技能可看全文或刪除 |
 | 模型 | 模型選單、思考強度 | `ModelSheet` (`src/app/bots/ModelSheet.tsx`) | 按膠囊上的名字，或連線圖上的模型：依供應商分組的模型和思考強度 |
 | 手機 | 這支手機 | `PhoneSheet` (`src/app/bots/Links.tsx`) | 按連線圖上的 pi：這支手機上能用什麼 |
 | 電腦 | 在哪裡跑 | `LinkSheets` (`src/app/bots/BotPanel.tsx`)、`HostRow` (`src/app/bots/Links.tsx`) | 按連線圖上的電腦：現在的電腦，和「在哪裡跑」的選擇（手機或哪台電腦） |
